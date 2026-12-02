@@ -2,6 +2,7 @@ package com.v2ray.ang.ui.userasset
 
 import android.app.Application
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.vm.UserAssetViewModel
 import com.v2ray.ang.dto.entities.AssetUrlCache
 import com.v2ray.ang.dto.entities.AssetUrlItem
 import kotlinx.coroutines.CompletableDeferred
@@ -11,6 +12,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -190,4 +192,38 @@ class UserAssetViewModelTest {
         assertEquals("old", target.readText())
         assertTrue(files.listFiles().orEmpty().none { it.name.startsWith("asset-") })
     }
+    @Test
+    fun replacementPreservesCompletedFileAndReportsFailedDestination() {
+        val temp = File(files, "temp").apply { writeText("new") }
+        val target = File(files, "target").apply { writeText("old") }
+        assertTrue(viewModel.replaceAssetFile(temp, target))
+        assertEquals("new", target.readText())
+        assertFalse(temp.exists())
+
+        val incomplete = File(files, "incomplete").apply { writeText("partial") }
+        val missingDestination = File(File(files, "missing"), "target")
+        assertFalse(viewModel.replaceAssetFile(incomplete, missingDestination))
+        assertFalse(incomplete.exists())
+        assertFalse(missingDestination.exists())
+        assertEquals("new", target.readText())
+    }
+
+    @Test
+    fun parallelProgressPairsEveryStartedRemoteAssetWithCompletion() = runBlocking {
+        val events = java.util.concurrent.CopyOnWriteArrayList<Pair<String, Boolean>>()
+        val rows = listOf(
+            AssetUrlCache("a", AssetUrlItem("a.dat", "https://example.invalid/a")),
+            AssetUrlCache("b", AssetUrlItem("b.dat", "https://example.invalid/b")),
+            AssetUrlCache("local", AssetUrlItem("local.dat", "file"))
+        )
+        val result = viewModel.downloadGeoFiles(rows, files, 0, null, null,
+            onProgress = { name, started -> events.add(name to started) }
+        ) { _, target -> target.writeText("complete"); true }
+        assertEquals(2, result.successCount)
+        for (name in listOf("a.dat", "b.dat")) {
+            assertEquals(listOf(name to true, name to false), events.filter { it.first == name })
+        }
+        assertTrue(events.none { it.first == "local.dat" })
+    }
+
 }

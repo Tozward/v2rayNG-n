@@ -1,5 +1,8 @@
 package com.v2ray.ang.ui.settings
 
+import com.v2ray.ang.ui.mobile.SettingsActivity
+import com.v2ray.ang.ui.tv.settings.TvSettingsActivity
+import android.app.Activity
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
@@ -56,39 +59,41 @@ class SettingsBackendUiTest {
         assumeTrue(context.packageName == "com.v2ray.ang")
         assumeTrue(InstrumentationRegistry.getArguments().getString("deviceAudit") != "true")
         assumeTrue(Build.HARDWARE == "ranchu" || Build.HARDWARE.startsWith("goldfish"))
-        MmkvManager.encodeSettings(AppConfig.PREF_MODE, AppConfig.VPN)
-        MmkvManager.encodeSettings(AppConfig.PREF_ROOT_MODE_ENABLE, false)
-        MmkvManager.encodeSettings(AppConfig.PREF_AUTO_CHECK_UPDATE, false)
-        MmkvManager.encodeSettings(AppConfig.PREF_TUN_BACKEND, "sing")
-        assertTrue("native label must be final", !labels[2].contains("experiment", ignoreCase = true))
+        for (activity in listOf(SettingsActivity::class.java, TvSettingsActivity::class.java)) {
+            MmkvManager.encodeSettings(AppConfig.PREF_MODE, AppConfig.VPN)
+            MmkvManager.encodeSettings(AppConfig.PREF_ROOT_MODE_ENABLE, false)
+            MmkvManager.encodeSettings(AppConfig.PREF_AUTO_CHECK_UPDATE, false)
+            MmkvManager.encodeSettings(AppConfig.PREF_TUN_BACKEND, "sing")
+            assertTrue("native label must be final", !labels[2].contains("experiment", ignoreCase = true))
 
-        withSettings {
-            openChoices()
-            assertChoices(labels[2])
-            touchHev()
-            openChoices()
-            activateKey(KeyEvent.KEYCODE_ENTER, InputDevice.SOURCE_KEYBOARD)
-            awaitSaved("sing_native")
-            touchHevAfterOpening()
-            openChoices()
-            activateKey(KeyEvent.KEYCODE_SPACE, InputDevice.SOURCE_KEYBOARD)
-            awaitSaved("sing_native")
-            touchHevAfterOpening()
-            openChoices()
-            activateKey(KeyEvent.KEYCODE_DPAD_CENTER, InputDevice.SOURCE_DPAD)
-            awaitSaved("sing_native")
-        }
-        withSettings {
-            row().performScrollTo().assertIsDisplayed().assertTextContains(labels[2])
-            openChoices()
-            assertChoices(labels[2])
-            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            withSettings(activity) {
+                openChoices()
+                assertChoices(labels[2])
+                touchHev()
+                openChoices()
+                activateKey(KeyEvent.KEYCODE_ENTER, InputDevice.SOURCE_KEYBOARD)
+                awaitSaved("sing_native")
+                touchHevAfterOpening()
+                openChoices()
+                activateKey(KeyEvent.KEYCODE_SPACE, InputDevice.SOURCE_KEYBOARD)
+                awaitSaved("sing_native")
+                touchHevAfterOpening()
+                openChoices()
+                activateKey(KeyEvent.KEYCODE_DPAD_CENTER, InputDevice.SOURCE_DPAD)
+                awaitSaved("sing_native")
+            }
+            withSettings(activity) {
+                row().performScrollTo().assertIsDisplayed().assertTextContains(labels[2])
+                openChoices()
+                assertChoices(labels[2])
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            }
         }
         report("Not run: TalkBack speech, announcements and spoken focus order; Compose semantics inspected only")
     }
 
-    private fun withSettings(block: () -> Unit) {
-        ActivityScenario.launch(SettingsActivity::class.java).use {
+    private fun withSettings(activity: Class<out Activity>, block: () -> Unit) {
+        ActivityScenario.launch(activity).use {
             try {
                 compose.waitForIdle()
                 block()

@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.checkupdate
 
+import com.v2ray.ang.vm.CheckUpdateViewModel
 import android.app.Application
 import android.util.Log
 import androidx.lifecycle.ViewModelStore

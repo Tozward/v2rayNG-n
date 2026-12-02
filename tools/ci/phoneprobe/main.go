@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -35,6 +36,12 @@ func run(args []string) error {
 		return errors.New("expected tcp, udp, tcp-bulk, latency, bulk, or http PORT")
 	}
 	mode := args[0]
+	if strings.HasPrefix(mode, "dns-") {
+		if len(args) != 1 {
+			return errors.New("unexpected DNS probe arguments")
+		}
+		return dnsProbe(mode)
+	}
 	if mode == "http" {
 		if len(args) != 2 {
 			return errors.New("http requires one audit proxy port")
@@ -255,4 +262,152 @@ func httpProbe(argument string) error {
 	}
 	_, err = fmt.Print("tun-smoke")
 	return err
+}
+
+// These probes use wire DNS to exercise the shell-UID TUN path without touching
+// Android's resolver settings or querying any real domain or configured node.
+func dnsProbe(mode string) error {
+	tcp, fake, echo, lastOctet := false, false, false, byte(99)
+	switch mode {
+	case "dns-udp":
+	case "dns-tcp":
+		tcp = true
+	case "dns-udp-rotated":
+		lastOctet = 100
+	case "dns-tcp-rotated":
+		tcp, lastOctet = true, 100
+	case "dns-fake-udp":
+		fake = true
+	case "dns-fake-tcp":
+		tcp, fake = true, true
+	case "dns-fake-echo":
+		fake, echo = true, true
+	default:
+		return errors.New("unknown DNS probe mode")
+	}
+	name := fmt.Sprintf("p%x.audit.fixture.test", time.Now().UnixNano())
+	query := []byte{0x61, 0x75, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0}
+	for _, label := range strings.Split(name, ".") {
+		query = append(query, byte(len(label)))
+		query = append(query, label...)
+	}
+	query = append(query, 0, 0, 1, 0, 1)
+	network := "udp4"
+	if tcp {
+		network = "tcp4"
+	}
+	conn, err := net.DialTimeout(network, "192.0.2.53:53", 1500*time.Millisecond)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if err = conn.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
+		return err
+	}
+	var reply []byte
+	if tcp {
+		size := []byte{byte(len(query) >> 8), byte(len(query))}
+		if err = writeAll(conn, append(size, query...)); err != nil {
+			return err
+		}
+		if _, err = io.ReadFull(conn, size); err != nil {
+			return err
+		}
+		length := int(binary.BigEndian.Uint16(size))
+		if length < 12 || length > 4096 {
+			return errors.New("invalid DNS TCP frame length")
+		}
+		reply = make([]byte, length)
+		if _, err = io.ReadFull(conn, reply); err != nil {
+			return err
+		}
+	} else {
+		if err = writeAll(conn, query); err != nil {
+			return err
+		}
+		reply = make([]byte, 4096)
+		n, readErr := conn.Read(reply)
+		if readErr != nil {
+			return readErr
+		}
+		reply = reply[:n]
+	}
+	ip, err := dnsAnswerIPv4(reply)
+	if err != nil {
+		return err
+	}
+	if fake {
+		if ip[0] != 198 || ip[1]&0xfe != 18 || ip.Equal(net.IPv4(198, 18, 0, 9)) {
+			return fmt.Errorf("expected distinct FakeDNS pool address, got %s", ip)
+		}
+	} else if !ip.Equal(net.IPv4(192, 0, 2, lastOctet)) {
+		return fmt.Errorf("controlled DNS answer %s does not match generation %d", ip, lastOctet)
+	}
+	if echo {
+		stream, err := net.DialTimeout("tcp4", net.JoinHostPort(ip.String(), "12345"), 2*time.Second)
+		if err != nil {
+			return err
+		}
+		defer stream.Close()
+		payload := []byte("fakedns-domain-restored")
+		if err = exchange(stream, payload, make([]byte, len(payload)), 3*time.Second); err != nil {
+			return err
+		}
+	}
+	_, err = fmt.Print("dns-pass")
+	return err
+}
+
+func skipDNSName(packet []byte, offset int) (int, error) {
+	for labels := 0; labels < 128; labels++ {
+		if offset >= len(packet) {
+			break
+		}
+		length := int(packet[offset])
+		offset++
+		if length == 0 {
+			return offset, nil
+		}
+		if length&0xc0 == 0xc0 {
+			if offset < len(packet) {
+				return offset + 1, nil
+			}
+			break
+		}
+		if length > 63 || offset+length > len(packet) {
+			break
+		}
+		offset += length
+	}
+	return 0, errors.New("malformed DNS name")
+}
+
+func dnsAnswerIPv4(reply []byte) (net.IP, error) {
+	if len(reply) < 12 || reply[0] != 0x61 || reply[1] != 0x75 ||
+		binary.BigEndian.Uint16(reply[2:4])&0x800f != 0x8000 ||
+		binary.BigEndian.Uint16(reply[4:6]) != 1 {
+		return nil, errors.New("invalid DNS response header")
+	}
+	offset, err := skipDNSName(reply, 12)
+	if err != nil || offset+4 > len(reply) {
+		return nil, errors.New("invalid DNS question")
+	}
+	offset += 4
+	for answers := int(binary.BigEndian.Uint16(reply[6:8])); answers > 0; answers-- {
+		offset, err = skipDNSName(reply, offset)
+		if err != nil || offset+10 > len(reply) {
+			return nil, errors.New("invalid DNS answer")
+		}
+		kind, class := binary.BigEndian.Uint16(reply[offset:offset+2]), binary.BigEndian.Uint16(reply[offset+2:offset+4])
+		length := int(binary.BigEndian.Uint16(reply[offset+8 : offset+10]))
+		offset += 10
+		if offset+length > len(reply) {
+			return nil, errors.New("truncated DNS address")
+		}
+		if kind == 1 && class == 1 && length == 4 {
+			return net.IP(append([]byte(nil), reply[offset:offset+4]...)), nil
+		}
+		offset += length
+	}
+	return nil, errors.New("DNS response has no IPv4 answer")
 }

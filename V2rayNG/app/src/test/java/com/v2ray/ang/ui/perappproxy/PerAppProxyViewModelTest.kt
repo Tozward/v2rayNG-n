@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.perappproxy
 
+import com.v2ray.ang.vm.PerAppProxyViewModel
 import android.app.Application
 import android.content.Context
 import android.util.Log

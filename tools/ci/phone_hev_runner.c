@@ -1,6 +1,6 @@
 #include <signal.h>
 #include <unistd.h>
-#include <hev-socks5-tunnel.h>
+#include <hev-main.h>
 
 static void stop_tunnel(int signal_number)
 {

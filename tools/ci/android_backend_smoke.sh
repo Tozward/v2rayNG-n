@@ -12,7 +12,7 @@ adb shell appops set com.v2ray.ang ACTIVATE_VPN allow
 if (( $(adb shell getprop ro.build.version.sdk | tr -d '\r') >= 33 )); then
   adb shell pm grant com.v2ray.ang android.permission.POST_NOTIFICATIONS
 fi
-adb shell am start -n com.v2ray.ang/.ui.main.MainActivity
+adb shell am start -n com.v2ray.ang/.ui.mobile.main.MainActivity
 adb logcat -c
 adb shell am instrument -w -e class com.v2ray.ang.service.TunBackendSmokeTest,com.v2ray.ang.ui.settings.SettingsBackendUiTest com.v2ray.ang.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/instrumentation.txt"
 adb logcat -d > "$RUNNER_TEMP/logcat.txt"

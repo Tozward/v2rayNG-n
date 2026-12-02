@@ -9,6 +9,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.CoreConfigContext
 import com.v2ray.ang.dto.V2rayConfig
+import com.v2ray.ang.dto.entities.ProfileEntry
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.CoreResolvedType
 import com.v2ray.ang.enums.EConfigType
@@ -201,7 +202,7 @@ class CoreBackendSnapshotTest {
                 serverPort = "47183"
             }
             return CoreConfigContext(context, "snapshot", isCustom = custom, resolvedOutbounds = listOf(
-                CoreConfigContext.ResolvedOutbound(AppConfig.TAG_PROXY, profile, listOf(profile), CoreResolvedType.NORMAL)
+                CoreConfigContext.ResolvedOutbound(AppConfig.TAG_PROXY, ProfileEntry("snapshot", profile), listOf(ProfileEntry("snapshot", profile)), CoreResolvedType.NORMAL)
             ))
         }
 

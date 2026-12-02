@@ -170,6 +170,128 @@ class ReleaseDeviceAuditTest {
         }
     }
 
+    @Test
+    fun isolatedNativeTunDnsReloadFakeDnsAndStop() {
+        val arguments = InstrumentationRegistry.getArguments()
+        assumeTrue("device audit requires explicit opt-in", arguments.getString("deviceAudit") == "true")
+        require(Regex("""com\.v2ray\.ang\.audit(?:\.r[0-9]+)?""").matches(context.packageName)) {
+            "DNS audit must use the isolated APK"
+        }
+        assumeTrue("DNS audit requires shell stdin support", Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+        assertEquals("DNS probes require the allowlisted shell UID", "2000", shell("id -u").trim())
+        probeBinary = arguments.getString("probeBinary")
+        require(probeBinary == "/data/local/tmp/native-release-probe-20261103") {
+            "DNS audit requires the freshly built isolated Go probe"
+        }
+        val profiles = mutableListOf<String>()
+        val successes = AtomicInteger()
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.getIntExtra("key", -1) == AppConfig.MSG_STATE_START_SUCCESS) successes.incrementAndGet()
+            }
+        }
+        ContextCompat.registerReceiver(context, receiver, IntentFilter(AppConfig.BROADCAST_ACTION_ACTIVITY),
+            ContextCompat.RECEIVER_NOT_EXPORTED)
+        try {
+            configureSyntheticSettings(false)
+            MmkvManager.encodeSettings(AppConfig.PREF_TUN_BACKEND, TunBackend.SING_NATIVE.key)
+            MmkvManager.encodeSettings(AppConfig.PREF_VPN_MTU, "1500")
+            MmkvManager.encodeSettings(AppConfig.PREF_LOCAL_DNS_ENABLED, true)
+            MmkvManager.encodeSettings(AppConfig.PREF_FAKE_DNS_ENABLED, false)
+            MmkvManager.encodeSettings(AppConfig.PREF_SNIFFING_ENABLED, true)
+            MmkvManager.encodeSettings(AppConfig.PREF_ROUTE_ONLY_ENABLED, false)
+            MmkvManager.encodeSettings(AppConfig.PREF_DNS_VALIDATE_REGION, false)
+            MmkvManager.encodeSettings(AppConfig.PREF_VPN_DNS, "192.0.2.53")
+            setControlledDns(47184)
+            val guid = MmkvManager.encodeServerConfig("", ProfileItem.create(EConfigType.SOCKS).apply {
+                remarks = "Isolated controlled DNS audit"
+                server = "127.0.0.1"
+                serverPort = "47183"
+            }).also(profiles::add)
+            assertTrue("DNS must not be served before the isolated VPN starts", dnsProbe("dns-udp").isEmpty())
+            assertTrue("TCP DNS must not be served before the isolated VPN starts", dnsProbe("dns-tcp").isEmpty())
+            phase("sing_native", "dns_start")
+            LauncherManager.startService(context, guid)
+            awaitTransfer("native_dns")
+            assertDnsPair("dns-udp", "dns-tcp")
+            assertSingleVpnService()
+
+            // Every Go probe uses a fresh reserved name. The fixture returns
+            // TTL 0 and distinct test-net addresses for these two fixed resolvers.
+            phase("sing_native", "dns_reload")
+            setControlledDns(47185)
+            restartDnsAndAwait(successes)
+            assertDnsPair("dns-udp-rotated", "dns-tcp-rotated")
+            assertSingleVpnService()
+
+            phase("sing_native", "dns_fakedns")
+            MmkvManager.encodeSettings(AppConfig.PREF_FAKE_DNS_ENABLED, true)
+            restartDnsAndAwait(successes, fakeDns = true)
+            assertDnsPair("dns-fake-udp", "dns-fake-tcp")
+            assertEquals("FakeDNS must restore the reserved domain before SOCKS forwarding",
+                "dns-pass", dnsProbe("dns-fake-echo"))
+            assertSingleVpnService()
+
+            phase("sing_native", "dns_stop")
+            stopAndAwait()
+            LauncherManager.stopService(context)
+            assertTrue("DNS must stop with the isolated VPN", dnsProbe("dns-udp-rotated").isEmpty())
+            assertTrue("TCP DNS must stop with the isolated VPN", dnsProbe("dns-tcp-rotated").isEmpty())
+            assertTrue(stopped())
+
+            // A fresh core generation must rebuild its FakeDNS/sniffing state.
+            phase("sing_native", "dns_fresh_start")
+            val beforeFreshStart = successes.get()
+            LauncherManager.startService(context, guid)
+            await("fresh DNS core generation acknowledgement") { successes.get() > beforeFreshStart }
+            assertDnsPair("dns-fake-udp", "dns-fake-tcp")
+            assertEquals("dns-pass", dnsProbe("dns-fake-echo"))
+            stopAndAwait()
+            phase("sing_native", "dns_lifecycle_passed")
+        } finally {
+            try {
+                LauncherManager.stopService(context)
+                context.stopService(Intent(context, CoreVpnService::class.java))
+                await("final isolated DNS VPN cleanup") { stopped() && !serviceDump().contains("ServiceRecord{") }
+            } finally {
+                try { context.unregisterReceiver(receiver) } finally {
+                    profiles.forEach(MmkvManager::removeServer)
+                    MmkvManager.encodeSettings(AppConfig.PREF_LOCAL_DNS_ENABLED, false)
+                    MmkvManager.encodeSettings(AppConfig.PREF_FAKE_DNS_ENABLED, false)
+                    MmkvManager.encodeSettings(AppConfig.PREF_SNIFFING_ENABLED, false)
+                }
+            }
+        }
+    }
+
+    private fun setControlledDns(port: Int) {
+        require(port == 47184 || port == 47185)
+        val resolver = "tcp://127.0.0.1:$port"
+        MmkvManager.encodeSettings(AppConfig.PREF_REMOTE_DNS, resolver)
+        MmkvManager.encodeSettings(AppConfig.PREF_DOMESTIC_DNS, resolver)
+        assertEquals("controlled resolver preference must not silently fall back",
+            listOf(resolver), SettingsManager.getRemoteDnsServers())
+    }
+
+    private fun dnsProbe(mode: String) = probeProcess(TunProbe::class.java.name, mode).trim()
+
+    private fun assertDnsPair(udp: String, tcp: String) {
+        await("native TUN UDP DNS: $udp") { dnsProbe(udp) == "dns-pass" }
+        await("native TUN TCP DNS: $tcp") { dnsProbe(tcp) == "dns-pass" }
+    }
+
+    private fun restartDnsAndAwait(successes: AtomicInteger, fakeDns: Boolean = false) {
+        val before = successes.get()
+        LauncherManager.restartService(context)
+        await("DNS generation restart acknowledgement") { successes.get() > before }
+        if (!fakeDns) awaitTransfer("native_dns_restart")
+    }
+
+    private fun assertSingleVpnService() {
+        assertEquals("one isolated VPN service after DNS transitions", 1,
+            Regex("(?m)^\\s*\\* ServiceRecord\\{").findAll(serviceDump()).count())
+    }
+
     private fun configureSyntheticSettings(speedNotification: Boolean) {
         MmkvManager.encodeSettings(AppConfig.PREF_MODE, AppConfig.VPN)
         MmkvManager.encodeSettings(AppConfig.PREF_ROOT_MODE_ENABLE, false)

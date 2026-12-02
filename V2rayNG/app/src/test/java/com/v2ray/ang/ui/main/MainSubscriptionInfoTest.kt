@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.main
 
+import com.v2ray.ang.ui.mobile.main.component.buildSubscriptionInfoUiModel
 import com.v2ray.ang.dto.entities.SubscriptionUsageInfo
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
