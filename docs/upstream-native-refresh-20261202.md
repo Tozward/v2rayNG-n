@@ -99,3 +99,52 @@ library-only rebind control reproduces4/1000 EPERM results on that phone, and a
 separate10-repeat REALITY/testpre control passes. No protocol failure is hidden
 by that fixture attribution. New dependency CI and final APK acceptance remain
 required; later dated publication evidence supersedes candidate-only status.
+
+## 2026-12-02 final binary and device evidence
+
+The signed production build is `09e4ed20e1afe63eea9080be29e7e0d2b0491fa4`,
+[Actions 46799700279](https://github.com/Tozward/v2rayNG-n/actions/runs/46799700279).
+Both distributions pass280 unit tests with zero failures/errors/skips, debug
+compile/assembly and lint. API24/35 smoke, four native ABIs, all ten signed APKs,
+certificate continuity and embedded fixed core/Sing pins pass. The compact
+[immutable artifact manifest](release-identity-2.4.3.1.json) records source,
+submodules, module hashes, signatures and every APK/native SHA256.
+Final [Sing CI](https://github.com/Tozward/sing-tun/actions/runs/46799309491)
+and [core CI](https://github.com/Tozward/Xray-core-socks-uds/actions/runs/46799517539)
+pass, including privileged Linux kernel checks and actual Vision/REALITY/testpre.
+
+On the rooted Android16/API36 arm64 phone, the final fixed graph built with
+Go1.27.4 passes three repetitions of the selected Sing kernel/capability/vector/
+lifetime checks and three complete core protocol repetitions. The isolated
+production-source app audit passes both tests (instrumentation140.564s;
+wrapper wall time141.9s): all three backends,
+bidirectional TCP/UDP, GUI MTUs, duplicate start/restart/failure/stop races,
+proxy-only, legacy selection migration, local UDP/TCP DNS generations, FakeDNS
+restoration and DNS/TUN teardown. This does not turn the two retained upstream
+phone control failures above into passes.
+
+The normal `com.v2ray.ang` installation was upgraded with the signed Play arm64
+APK to2.4.3.1/code4000772. Pulling its actual installed APK reproduces manifest
+SHA256 `db4a88aeecb7906ace420ec9264f29a85c1960b763b9720abb1560bd1b1efade`.
+The original2.3.15.6 APK is retained locally. The user explicitly authorized only
+SHA256 summaries of private configuration stores: all seven pre/post-upgrade
+summaries match. No private configuration content was exported. Normal VPN
+services remain stopped as before testing; no real user nodes were exercised.
+
+`4d1b03e7f59bc29f8c8d38d29870ea7ed4c1e0f7` changes only the opt-in UI test
+harness relative to the production build. Its
+[Actions 46803113354](https://github.com/Tozward/v2rayNG-n/actions/runs/46803113354)
+passes both distributions, lint, API24/35 smoke and isolated audit compilation.
+On the phone, backend mobile/TV touch/keyboard/D-pad persistence and parallel
+asset2-to1-to0/reorder checks pass. The testpre audit saves16 with IME visible
+and recreates, but its subsequent save-button focus assertion fails. The first
+attempt also encountered the system notification permission activity; the same
+assertion fails after granting notification permission to the scratch package.
+The test's keyboard-input-mode precondition is being corrected separately;
+full three-test acceptance and formal publication remain pending at this entry.
+
+**Not run:** TalkBack speech, announcements and complete spoken focus order.
+The user explicitly chose “本次允许跳过并记录未验证” for this release. Automated
+semantics and keyboard checks do not substitute for that unobserved speech.
+No battery or real-WAN performance superiority is claimed. The running Mac TUN,
+its installed binary and its dependency pins were not changed.
