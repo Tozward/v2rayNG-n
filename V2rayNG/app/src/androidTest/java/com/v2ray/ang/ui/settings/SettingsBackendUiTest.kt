@@ -22,6 +22,7 @@ import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.UserAssetScreen
 import com.v2ray.ang.ui.mobile.server.ServerVlessActivity
+import com.v2ray.ang.ui.mobile.server.ProfileEditorResult
 import com.v2ray.ang.vm.UserAssetUiState
 import org.junit.Assert.assertEquals
 import android.graphics.Rect
@@ -143,7 +144,7 @@ class SettingsBackendUiTest {
             security = "reality"
             testpre = 5
         })
-        fun editor() = ActivityScenario.launch<ServerVlessActivity>(
+        fun editor() = launchAuditActivity<ServerVlessActivity>(
             Intent(context, ServerVlessActivity::class.java).putExtra("guid", guid).putExtra("isRunning", false)
         )
         fun field(label: Int) = compose.onNode(hasSetTextAction() and hasText(context.getString(label)))
@@ -153,6 +154,7 @@ class SettingsBackendUiTest {
                 field(R.string.server_lab_testpre).performScrollTo().assertTextContains("5")
                     .performClick().performTextReplacement("16")
                 scenario.recreate()
+                awaitComposeRoots(scenario, "testpre_recreated", guid)
                 field(R.string.server_lab_testpre).performScrollTo().assertTextContains("16")
                 field(R.string.server_lab_remarks).performScrollTo().performClick()
                 field(R.string.server_lab_mldsa65_verify).performScrollTo().performClick()
@@ -166,8 +168,9 @@ class SettingsBackendUiTest {
                 }
                 save().assertIsDisplayed().performClick()
                 compose.waitUntil(timeoutMillis = 8000) { MmkvManager.decodeServerConfig(guid)?.testpre == 16 }
+                assertSavedProfileResult(scenario, guid)
             }
-            editor().use {
+            editor().use { scenario ->
                 field(R.string.server_lab_testpre).performScrollTo().assertTextContains("16")
                     .performClick().performTextReplacement("17")
                 save().performClick()
@@ -176,9 +179,12 @@ class SettingsBackendUiTest {
                 field(R.string.server_lab_testpre).performTextReplacement("0")
                 save().performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
                 injectKey(KeyEvent.KEYCODE_DPAD_CENTER, InputDevice.SOURCE_DPAD)
-                compose.waitUntil(timeoutMillis = 8000) { MmkvManager.decodeServerConfig(guid)?.testpre == null }
+                compose.waitUntil(timeoutMillis = 8000) {
+                    MmkvManager.decodeServerConfig(guid)?.let { it.testpre == null } == true
+                }
+                assertSavedProfileResult(scenario, guid)
             }
-            editor().use {
+            editor().use { scenario ->
                 field(R.string.server_lab_testpre).performScrollTo()
                     .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
                 assertEquals(null, MmkvManager.decodeServerConfig(guid)?.testpre)
@@ -186,6 +192,7 @@ class SettingsBackendUiTest {
                 save().performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
                 injectKey(KeyEvent.KEYCODE_ENTER, InputDevice.SOURCE_KEYBOARD)
                 compose.waitUntil(timeoutMillis = 8000) { MmkvManager.decodeServerConfig(guid)?.testpre == 5 }
+                assertSavedProfileResult(scenario, guid)
             }
             editor().use { field(R.string.server_lab_testpre).performScrollTo().assertTextContains("5") }
             report("UI_TESTPRE guid=synthetic save=16 invalid=17 disabled=0 restored=5 reopened=true recreated=true ime_save=true activation=touch,dpad,enter")
@@ -205,7 +212,7 @@ class SettingsBackendUiTest {
         val state = mutableStateOf(UserAssetUiState(assets = rows,
             downloadingItem = "audit-a.dat", downloadingAssetIds = setOf("ui-a", "ui-b")))
         val progress = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
-        ActivityScenario.launch(UserAssetActivity::class.java).use { scenario ->
+        launchAuditActivity<UserAssetActivity>(Intent(context, UserAssetActivity::class.java)).use { scenario ->
             scenario.onActivity { activity ->
                 activity.setContent {
                     MaterialTheme {
@@ -228,8 +235,67 @@ class SettingsBackendUiTest {
         report("UI_ASSET_PROGRESS concurrent=2 reorder=preserved completion=1,0")
     }
 
+    private fun <A : Activity> launchAuditActivity(intent: Intent): ActivityScenario<A> {
+        require(intent.component?.packageName == context.packageName) { "UI audit must launch its own target package" }
+        // The result-launch path starts the non-exported target from a foreground
+        // BootstrapActivity. Direct launch forces NEW_TASK/CLEAR_TASK and can wait
+        // forever in startActivitySync after an OEM background-start abort.
+        val scenario = ActivityScenario.launchActivityForResult<A>(intent)
+        try {
+            awaitComposeRoots(scenario, intent.component?.className.orEmpty(), intent.getStringExtra("guid"))
+            return scenario
+        } catch (failure: Throwable) {
+            runCatching { scenario.close() }.onFailure(failure::addSuppressed)
+            throw failure
+        }
+    }
+
+    private fun <A : Activity> awaitComposeRoots(
+        scenario: ActivityScenario<A>, phase: String, expectedGuid: String? = null
+    ) {
+        reportActivityWindow(scenario, "${phase}_before_roots", expectedGuid)
+        try {
+            val root = SemanticsMatcher("Compose root") { it.parent == null }
+            compose.waitUntil(timeoutMillis = 10_000) {
+                compose.onAllNodes(root, useUnmergedTree = true)
+                    .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
+        } catch (failure: Throwable) {
+            // Record this before closing the scenario: Home after cleanup says
+            // nothing about whether the target window was attached at failure.
+            reportActivityWindow(scenario, "${phase}_roots_failed", expectedGuid)
+            throw failure
+        }
+    }
+
+    private fun <A : Activity> reportActivityWindow(
+        scenario: ActivityScenario<A>, phase: String, expectedGuid: String?
+    ) {
+        val state = scenario.state
+        runCatching {
+            scenario.onActivity { activity ->
+                val decor = activity.window.decorView
+                val guidMatches = expectedGuid == null || activity.intent.getStringExtra("guid") == expectedGuid
+                report("UI_WINDOW phase=$phase lifecycle=$state finishing=${activity.isFinishing} " +
+                    "destroyed=${activity.isDestroyed} attached=${decor.isAttachedToWindow} " +
+                    "window_focus=${decor.hasWindowFocus()} width=${decor.width} height=${decor.height} " +
+                    "guid_matches=$guidMatches")
+            }
+        }.onFailure { report("UI_WINDOW phase=$phase lifecycle=$state unavailable=${it.javaClass.simpleName}") }
+    }
+
+    private fun assertSavedProfileResult(scenario: ActivityScenario<ServerVlessActivity>, guid: String) {
+        val result = scenario.result
+        assertEquals(Activity.RESULT_OK, result.resultCode)
+        val data = checkNotNull(result.resultData) { "Saved editor result must include data" }
+        assertEquals(ProfileEditorResult.ACTION_SAVED, data.getStringExtra(ProfileEditorResult.EXTRA_ACTION))
+        assertEquals(guid, data.getStringExtra(ProfileEditorResult.EXTRA_GUID))
+        assertTrue("synthetic editor must not request a running-service restart",
+            !data.getBooleanExtra(ProfileEditorResult.EXTRA_RESTART_SERVICE, false))
+    }
+
     private fun withSettings(activity: Class<out Activity>, block: () -> Unit) {
-        ActivityScenario.launch(activity).use {
+        launchAuditActivity<Activity>(Intent(context, activity)).use {
             try {
                 compose.waitForIdle()
                 block()
