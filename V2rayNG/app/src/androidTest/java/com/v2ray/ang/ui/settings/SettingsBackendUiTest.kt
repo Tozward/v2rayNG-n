@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -177,8 +178,7 @@ class SettingsBackendUiTest {
                 field(R.string.server_lab_testpre).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
                 assertEquals("invalid testpre must not replace the saved value", 16, MmkvManager.decodeServerConfig(guid)?.testpre)
                 field(R.string.server_lab_testpre).performTextReplacement("0")
-                save().performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
-                injectKey(KeyEvent.KEYCODE_DPAD_CENTER, InputDevice.SOURCE_DPAD)
+                activateKey(KeyEvent.KEYCODE_DPAD_CENTER, InputDevice.SOURCE_DPAD, save())
                 compose.waitUntil(timeoutMillis = 8000) {
                     MmkvManager.decodeServerConfig(guid)?.let { it.testpre == null } == true
                 }
@@ -189,8 +189,7 @@ class SettingsBackendUiTest {
                     .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
                 assertEquals(null, MmkvManager.decodeServerConfig(guid)?.testpre)
                 field(R.string.server_lab_testpre).performClick().performTextReplacement("5")
-                save().performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
-                injectKey(KeyEvent.KEYCODE_ENTER, InputDevice.SOURCE_KEYBOARD)
+                activateKey(KeyEvent.KEYCODE_ENTER, InputDevice.SOURCE_KEYBOARD, save())
                 compose.waitUntil(timeoutMillis = 8000) { MmkvManager.decodeServerConfig(guid)?.testpre == 5 }
                 assertSavedProfileResult(scenario, guid)
             }
@@ -338,11 +337,13 @@ class SettingsBackendUiTest {
         }
     }
 
-    private fun activateKey(key: Int, source: Int) {
+    private fun activateKey(
+        key: Int, source: Int, target: SemanticsNodeInteraction = option(labels[2])
+    ) {
         val navigation = if (source == InputDevice.SOURCE_DPAD) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_TAB
         injectKey(navigation, source)
         compose.waitForIdle()
-        option(labels[2]).performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
+        target.performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
         injectKey(key, source)
     }
 
