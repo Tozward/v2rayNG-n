@@ -14,7 +14,7 @@ if (( $(adb shell getprop ro.build.version.sdk | tr -d '\r') >= 33 )); then
 fi
 adb shell am start -n com.v2ray.ang/.ui.mobile.main.MainActivity
 adb logcat -c
-adb shell am instrument -w -e class com.v2ray.ang.service.TunBackendSmokeTest,com.v2ray.ang.ui.settings.SettingsBackendUiTest com.v2ray.ang.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/instrumentation.txt"
+adb shell am instrument -w -e class com.v2ray.ang.service.TunBackendSmokeTest,com.v2ray.ang.ui.settings.SettingsBackendUiTest#backendChoicesSupportTouchKeyboardDpadAndPersistence com.v2ray.ang.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/instrumentation.txt"
 adb logcat -d > "$RUNNER_TEMP/logcat.txt"
 grep -q 'OK (2 tests)' "$RUNNER_TEMP/instrumentation.txt"
 grep -q 'UI_BACKEND label=' "$RUNNER_TEMP/instrumentation.txt"

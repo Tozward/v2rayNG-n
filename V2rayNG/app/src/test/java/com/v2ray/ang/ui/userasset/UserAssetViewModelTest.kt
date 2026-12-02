@@ -9,6 +9,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -224,6 +225,38 @@ class UserAssetViewModelTest {
             assertEquals(listOf(name to true, name to false), events.filter { it.first == name })
         }
         assertTrue(events.none { it.first == "local.dat" })
+    }
+
+    @Test
+    fun twoActiveDownloadsRemainVisibleByStableIdUntilEachCompletes() = runBlocking {
+        val entered = AtomicInteger()
+        val started = CompletableDeferred<Unit>()
+        val releaseA = CompletableDeferred<Unit>()
+        val releaseB = CompletableDeferred<Unit>()
+        val rows = listOf(
+            AssetUrlCache("id-a", AssetUrlItem("a.dat", "https://example.invalid/a")),
+            AssetUrlCache("id-b", AssetUrlItem("b.dat", "https://example.invalid/b"))
+        )
+        val job = async {
+            viewModel.downloadGeoFiles(rows, files, 0, null, null) { request, target ->
+                if (entered.incrementAndGet() == 2) started.complete(Unit)
+                if (request.url!!.endsWith("/a")) releaseA.await() else releaseB.await()
+                target.writeText("complete")
+                true
+            }
+        }
+        withTimeout(5_000) { started.await() }
+        assertEquals(setOf("id-a", "id-b"), viewModel.uiState.value.downloadingAssetIds)
+        assertEquals(2, rows.reversed().count { it.guid in viewModel.uiState.value.downloadingAssetIds })
+        releaseA.complete(Unit)
+        withTimeout(5_000) {
+            viewModel.uiState.first { it.downloadingAssetIds == setOf("id-b") }
+        }
+        assertEquals("b.dat", viewModel.uiState.value.downloadingItem)
+        releaseB.complete(Unit)
+        assertEquals(2, withTimeout(5_000) { job.await() }.successCount)
+        assertTrue(viewModel.uiState.value.downloadingAssetIds.isEmpty())
+        assertEquals(null, viewModel.uiState.value.downloadingItem)
     }
 
 }

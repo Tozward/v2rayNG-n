@@ -294,7 +294,8 @@ internal fun UserAssetScreen(
                 UserAssetItem(
                     item = item,
                     fileMetadata = uiState.fileMetadata[item.guid],
-                    isDownloading = uiState.downloadingItem == item.assetUrl.remarks,
+                    isDownloading = item.guid in uiState.downloadingAssetIds ||
+                        (uiState.downloadingAssetIds.isEmpty() && uiState.downloadingItem == item.assetUrl.remarks),
                     onEdit = { onEditAsset(item.guid) },
                     onDeleteClick = {
                         deleteTarget = AssetDeleteTarget(item.guid, item.assetUrl.remarks)

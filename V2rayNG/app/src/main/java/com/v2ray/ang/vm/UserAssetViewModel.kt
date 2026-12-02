@@ -38,7 +38,8 @@ internal data class AssetFileMetadata(val length: Long, val lastModified: Long)
 internal data class UserAssetUiState(
     val assets: List<AssetUrlCache> = emptyList(),
     val fileMetadata: Map<String, AssetFileMetadata> = emptyMap(),
-    val downloadingItem: String? = null
+    val downloadingItem: String? = null,
+    val downloadingAssetIds: Set<String> = emptySet()
 )
 
 class UserAssetViewModel(application: Application) : BaseViewModel(application) {
@@ -77,7 +78,7 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
                 }
             }.toMap()
             ensureActive()
-            _uiState.value = UserAssetUiState(snapshot, metadata)
+            _uiState.update { it.copy(assets = snapshot, fileMetadata = metadata) }
         }.also { reloadJob = it }
     }
 
@@ -175,21 +176,13 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
         onProgress: (suspend (String) -> Unit)? = null
     ): GeoDownloadResult {
         val downloader = HttpUtil.newFileDownloader(15000, httpPort, proxyUsername, proxyPassword)
-        val progressLock = kotlinx.coroutines.sync.Mutex()
-        val active = linkedSetOf<String>()
         return downloadGeoFiles(
             uiState.value.assets,
             extDir,
             httpPort,
             proxyUsername,
             proxyPassword,
-            onProgress = { name, started ->
-                progressLock.withLock {
-                    if (started) active.add(name) else active.remove(name)
-                    _uiState.update { it.copy(downloadingItem = active.joinToString().ifEmpty { null }) }
-                    if (started) onProgress?.invoke(name)
-                }
-            },
+            onProgress = { name, started -> if (started) onProgress?.invoke(name) },
             downloadToFile = downloader::downloadToFile
         )
     }
@@ -203,6 +196,17 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
         onProgress: suspend (String, Boolean) -> Unit = { _, _ -> },
         downloadToFile: suspend (UrlContentRequest, File) -> Boolean
     ): GeoDownloadResult = coroutineScope {
+        val progressLock = kotlinx.coroutines.sync.Mutex()
+        val active = linkedMapOf<String, String>()
+        suspend fun progress(cache: AssetUrlCache, started: Boolean) {
+            progressLock.withLock {
+                if (started) active[cache.guid] = cache.assetUrl.remarks else active.remove(cache.guid)
+                _uiState.update {
+                    it.copy(downloadingItem = active.values.firstOrNull(), downloadingAssetIds = active.keys.toSet())
+                }
+                onProgress(cache.assetUrl.remarks, started)
+            }
+        }
         val slots = Semaphore(2)
         val results = snapshot
             .filter { it.assetUrl.url != "file" }
@@ -210,11 +214,11 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
                 async(Dispatchers.IO) {
                     slots.withPermit {
                         val name = cache.assetUrl.remarks
-                        onProgress(name, true)
                         try {
+                            progress(cache, true)
                             name to tryDownload(cache.assetUrl, extDir, httpPort, proxyUsername, proxyPassword, downloadToFile)
                         } finally {
-                            withContext(kotlinx.coroutines.NonCancellable) { onProgress(name, false) }
+                            withContext(kotlinx.coroutines.NonCancellable) { progress(cache, false) }
                         }
                     }
                 }

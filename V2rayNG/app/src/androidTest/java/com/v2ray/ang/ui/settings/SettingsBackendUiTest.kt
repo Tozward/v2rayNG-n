@@ -3,6 +3,27 @@ package com.v2ray.ang.ui.settings
 import com.v2ray.ang.ui.mobile.SettingsActivity
 import com.v2ray.ang.ui.tv.settings.TvSettingsActivity
 import android.app.Activity
+import android.content.Intent
+import androidx.activity.compose.setContent
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.v2ray.ang.dto.entities.AssetUrlCache
+import com.v2ray.ang.dto.entities.AssetUrlItem
+import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.ui.mobile.UserAssetActivity
+import com.v2ray.ang.ui.mobile.UserAssetScreen
+import com.v2ray.ang.ui.mobile.server.ServerVlessActivity
+import com.v2ray.ang.vm.UserAssetUiState
+import org.junit.Assert.assertEquals
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
@@ -56,9 +77,7 @@ class SettingsBackendUiTest {
 
     @Test
     fun backendChoicesSupportTouchKeyboardDpadAndPersistence() {
-        assumeTrue(context.packageName == "com.v2ray.ang")
-        assumeTrue(InstrumentationRegistry.getArguments().getString("deviceAudit") != "true")
-        assumeTrue(Build.HARDWARE == "ranchu" || Build.HARDWARE.startsWith("goldfish"))
+        requireSafeUiTarget()
         for (activity in listOf(SettingsActivity::class.java, TvSettingsActivity::class.java)) {
             MmkvManager.encodeSettings(AppConfig.PREF_MODE, AppConfig.VPN)
             MmkvManager.encodeSettings(AppConfig.PREF_ROOT_MODE_ENABLE, false)
@@ -69,6 +88,11 @@ class SettingsBackendUiTest {
             withSettings(activity) {
                 openChoices()
                 assertChoices(labels[2])
+                touchHev()
+                openChoices()
+                option(labels[0]).performTouchInput { click() }
+                awaitSaved("xray")
+                openChoices()
                 touchHev()
                 openChoices()
                 activateKey(KeyEvent.KEYCODE_ENTER, InputDevice.SOURCE_KEYBOARD)
@@ -90,6 +114,118 @@ class SettingsBackendUiTest {
             }
         }
         report("Not run: TalkBack speech, announcements and spoken focus order; Compose semantics inspected only")
+    }
+
+    private fun isIsolatedAudit() =
+        Regex("""com\.v2ray\.ang\.audit(?:\.r[0-9]+)?""").matches(context.packageName) &&
+            InstrumentationRegistry.getArguments().getString("deviceAudit") == "true"
+
+    private fun requireSafeUiTarget(auditOnly: Boolean = false) {
+        val emulator = context.packageName == "com.v2ray.ang" &&
+            InstrumentationRegistry.getArguments().getString("deviceAudit") != "true" &&
+            (Build.HARDWARE == "ranchu" || Build.HARDWARE.startsWith("goldfish"))
+        require(isIsolatedAudit() || (!auditOnly && emulator)) {
+            "UI audit requires a strict isolated package with deviceAudit=true, or the disposable CI emulator"
+        }
+    }
+
+    @Test
+    fun isolatedTestpreSaveReopenRecreateAndIme() {
+        requireSafeUiTarget(auditOnly = true)
+        MmkvManager.encodeSettings(AppConfig.PREF_AUTO_CHECK_UPDATE, false)
+        val guid = MmkvManager.encodeServerConfig("", ProfileItem.create(EConfigType.VLESS).apply {
+            remarks = "Isolated testpre editor audit"
+            server = "127.0.0.1"
+            serverPort = "443"
+            password = "00000000-0000-0000-0000-000000000001"
+            method = "none"
+            flow = "xtls-rprx-vision"
+            security = "reality"
+            testpre = 5
+        })
+        fun editor() = ActivityScenario.launch<ServerVlessActivity>(
+            Intent(context, ServerVlessActivity::class.java).putExtra("guid", guid).putExtra("isRunning", false)
+        )
+        fun field(label: Int) = compose.onNode(hasSetTextAction() and hasText(context.getString(label)))
+        fun save() = compose.onNodeWithContentDescription(context.getString(R.string.acc_save))
+        try {
+            editor().use { scenario ->
+                field(R.string.server_lab_testpre).performScrollTo().assertTextContains("5")
+                    .performClick().performTextReplacement("16")
+                scenario.recreate()
+                field(R.string.server_lab_testpre).performScrollTo().assertTextContains("16")
+                field(R.string.server_lab_remarks).performScrollTo().performClick()
+                field(R.string.server_lab_mldsa65_verify).performScrollTo().performClick()
+                compose.waitUntil(timeoutMillis = 8000) {
+                    var visible = false
+                    scenario.onActivity { activity ->
+                        visible = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                            ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+                    }
+                    visible
+                }
+                save().assertIsDisplayed().performClick()
+                compose.waitUntil(timeoutMillis = 8000) { MmkvManager.decodeServerConfig(guid)?.testpre == 16 }
+            }
+            editor().use {
+                field(R.string.server_lab_testpre).performScrollTo().assertTextContains("16")
+                    .performClick().performTextReplacement("17")
+                save().performClick()
+                field(R.string.server_lab_testpre).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
+                assertEquals("invalid testpre must not replace the saved value", 16, MmkvManager.decodeServerConfig(guid)?.testpre)
+                field(R.string.server_lab_testpre).performTextReplacement("0")
+                save().performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
+                injectKey(KeyEvent.KEYCODE_DPAD_CENTER, InputDevice.SOURCE_DPAD)
+                compose.waitUntil(timeoutMillis = 8000) { MmkvManager.decodeServerConfig(guid)?.testpre == null }
+            }
+            editor().use {
+                field(R.string.server_lab_testpre).performScrollTo()
+                    .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+                assertEquals(null, MmkvManager.decodeServerConfig(guid)?.testpre)
+                field(R.string.server_lab_testpre).performClick().performTextReplacement("5")
+                save().performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
+                injectKey(KeyEvent.KEYCODE_ENTER, InputDevice.SOURCE_KEYBOARD)
+                compose.waitUntil(timeoutMillis = 8000) { MmkvManager.decodeServerConfig(guid)?.testpre == 5 }
+            }
+            editor().use { field(R.string.server_lab_testpre).performScrollTo().assertTextContains("5") }
+            report("UI_TESTPRE guid=synthetic save=16 invalid=17 disabled=0 restored=5 reopened=true recreated=true ime_save=true activation=touch,dpad,enter")
+        } finally {
+            MmkvManager.removeServer(guid)
+        }
+    }
+
+    @Test
+    fun isolatedParallelAssetProgressShowsTwoRows() {
+        requireSafeUiTarget(auditOnly = true)
+        MmkvManager.encodeSettings(AppConfig.PREF_AUTO_CHECK_UPDATE, false)
+        val rows = listOf(
+            AssetUrlCache("ui-a", AssetUrlItem("audit-a.dat", "https://example.invalid/a")),
+            AssetUrlCache("ui-b", AssetUrlItem("audit-b.dat", "https://example.invalid/b"))
+        )
+        val state = mutableStateOf(UserAssetUiState(assets = rows,
+            downloadingItem = "audit-a.dat", downloadingAssetIds = setOf("ui-a", "ui-b")))
+        val progress = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+        ActivityScenario.launch(UserAssetActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.setContent {
+                    MaterialTheme {
+                        UserAssetScreen(state.value, false, "fixture", listOf("fixture"), {}, {}, {}, {}, {}, {}, {}, { _, _ -> })
+                    }
+                }
+            }
+            compose.onAllNodes(progress).assertCountEquals(2)
+            compose.onAllNodes(progress)[0].assertIsDisplayed()
+            compose.onAllNodes(progress)[1].assertIsDisplayed()
+            scenario.onActivity { state.value = state.value.copy(assets = rows.reversed()) }
+            compose.onAllNodes(progress).assertCountEquals(2)
+            scenario.onActivity {
+                state.value = state.value.copy(downloadingAssetIds = setOf("ui-b"), downloadingItem = "audit-b.dat")
+            }
+            compose.onAllNodes(progress).assertCountEquals(1)
+            scenario.onActivity { state.value = state.value.copy(downloadingAssetIds = emptySet(), downloadingItem = null) }
+            compose.onAllNodes(progress).assertCountEquals(0)
+        }
+        report("UI_ASSET_PROGRESS concurrent=2 reorder=preserved completion=1,0")
     }
 
     private fun withSettings(activity: Class<out Activity>, block: () -> Unit) {
