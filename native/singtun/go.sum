@@ -1,5 +1,5 @@
-github.com/Tozward/Xray-core-socks-uds v0.0.0-20261202120846-10e13197239e h1:D3/5cAfy1LhMf/DhEZKPOA3wK0P7swBmfUJVC1IZHPw=
-github.com/Tozward/Xray-core-socks-uds v0.0.0-20261202120846-10e13197239e/go.mod h1:/7J8dmywzqtgudPQctUMkqvDiHXeJs90P+qkOCiz83A=
+github.com/Tozward/Xray-core-socks-uds v0.0.0-20261202125134-b7b6dae90cf7 h1:hfOhYYGc9OUdITTeWXqmfATLo0CQVWvx13qrLAidsoI=
+github.com/Tozward/Xray-core-socks-uds v0.0.0-20261202125134-b7b6dae90cf7/go.mod h1:/7J8dmywzqtgudPQctUMkqvDiHXeJs90P+qkOCiz83A=
 github.com/Tozward/sing-tun v0.9.7-0.20261202120456-f1dea304c212 h1:3yQcfNN/Z15U58SvE4kPFvVHTdyUj27pQfMo2WFXJkc=
 github.com/Tozward/sing-tun v0.9.7-0.20261202120456-f1dea304c212/go.mod h1:4zbFh2PyjeJikVCvcjdOC+wL71Jg6Kw+z5OKrLRdfOk=
 github.com/apernet/quic-go v0.61.1-0.20260806010916-184d081eef3e h1:5mgtR5gwIgBKMiGI1QdXldZZ+SNor06Nbu1wCBulQBg=
