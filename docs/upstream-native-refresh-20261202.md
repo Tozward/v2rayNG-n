@@ -148,3 +148,41 @@ The user explicitly chose “本次允许跳过并记录未验证” for this re
 semantics and keyboard checks do not substitute for that unobserved speech.
 No battery or real-WAN performance superiority is claimed. The running Mac TUN,
 its installed binary and its dependency pins were not changed.
+
+## 2026-12-02 UI navigation-mode follow-up
+
+`c649988c19f2846e0b4630df60c6713067124117` changes only the UI test helper:
+it first injects real TAB/DPAD navigation before requesting/asserting save-button
+focus, matching the already-passing backend test. Production source/dependencies
+remain identical to09e4ed20. Its
+[Actions 46805948151](https://github.com/Tozward/v2rayNG-n/actions/runs/46805948151)
+passes build, both distributions, lint, API24/35 smoke and the isolated audit
+package build. The new scratch pair `com.v2ray.ang.audit.r46805948151` is installed.
+The phone is currently securely locked; the final three-test UI rerun awaits
+user unlock. Formal publication has not been triggered. The controlled network
+fixture has stopped, old audit packages are disabled, MIUI temporary modes were
+restored to ignore, and no temporary policy rule or test interface remains.
+
+### Final rooted phone UI result
+
+With the phone unlocked, the `46805948151` audit pair passes all three tests
+(instrumentation 72.29 s, wrapper 74.7 s). Both mobile and TV settings retain the
+backend selection and accept touch, keyboard and D-pad activation. The same
+synthetic VLESS profile saves 16 with the IME visible, survives recreation and
+reopening, rejects 17, saves 0 by D-pad center to disable testpre, and restores
+5 by Enter. The two asset rows retain independent progress when reordered and
+complete from two to one to zero. The final audit pair was force-stopped and
+disabled, with both temporary MIUI modes restored to `ignore`. TalkBack remains
+**Not run** under the user's recorded exception.
+
+### Formal release and artifact verification
+
+[v2.4.3.1](https://github.com/Tozward/v2rayNG-n/releases/tag/v2.4.3.1) was
+published at 2026-12-02 12:13:52 Asia/Shanghai. The
+[release job](https://github.com/Tozward/v2rayNG-n/actions/runs/46808307111)
+reused signed build `46799700279`. GitHub reports it as latest, with draft and
+prerelease both false. The actual tag resolves to the production build commit
+`09e4ed20e1afe63eea9080be29e7e0d2b0491fa4`. All ten public APK sizes and SHA256
+digests match the immutable identity manifest. The normal phone installation
+already matches the published Play arm64 file byte for byte. The release uses
+the existing Android signing certificate, with detached GPG signatures absent.
