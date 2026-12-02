@@ -73,6 +73,6 @@ require (
 
 replace github.com/2dust/AndroidLibXrayLite => ../../AndroidLibXrayLite
 
-replace github.com/xtls/xray-core => github.com/Tozward/Xray-core-socks-uds v0.0.0-20261202021825-07d8e195af93
+replace github.com/xtls/xray-core => github.com/Tozward/Xray-core-socks-uds v0.0.0-20261202030149-4ebac5ac2f84
 
-replace github.com/sagernet/sing-tun => github.com/Tozward/sing-tun v0.9.7-0.20261202021128-d8f209d2544f
+replace github.com/sagernet/sing-tun => github.com/Tozward/sing-tun v0.9.7-0.20261202030015-0b08edba31cc

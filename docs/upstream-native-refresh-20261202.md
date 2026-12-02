@@ -66,3 +66,36 @@ audit installation, normal app installation and public release are distinct.
 The user's explicit exception allows this upstream merge to remove the three
 old UI instruction files from tracked history. Their local contents are retained;
 no local instruction text is added to the product commit.
+
+## Final candidate corrections
+
+The final immutable dependency inputs supersede the first candidate pins above:
+core `4ebac5ac2f8442ff354e02b8c32afdd729d757ff`, Sing
+`0b08edba31ccb46e7751283104fcab2b7e2c550b`. The latter restores upstream's
+MemoryIO software TCP segmentation if capabilities are revoked after frame
+selection; the plain-TUN producer guard remains. Eight actual MemoryIO cases
+pass three Go1.27.4 race repetitions and fail the old-guard negative control.
+
+The first app CI passed277 tests per distribution, compilation, assembly and
+instrumentation compilation, then failed lint on16 missing Portuguese resources
+from upstream. All16 required entries were added. A later F-Droid run exposed a
+real per-app query/list interleaving: the new list could pair with an old empty
+query. The final source captures both in one main-thread snapshot and computes
+filters on Default, rejects older results, orders captured bulk actions and lets
+new single-item selections cancel pending bulk work. Deterministic reverse-order
+and bulk-action regressions retain the original failing assertion.
+
+The concurrent geo progress display now tracks stable asset GUIDs rather than a
+joined display name. JVM and isolated UI checks cover two simultaneous progress
+rows, reorder and2-to1-to0 completion. Isolated UI acceptance also covers mobile
+and TV backend settings, touch/keyboard/D-pad, testpre save/reopen/recreation and
+IME visibility. TalkBack speech and complete accessibility focus order require
+separate observation; automated node checks alone do not certify speech output.
+
+The connected device's final Android module graph has passed three complete
+standalone protocol repetitions with the same Go1.27.4 toolchain as Actions.
+An earlier Go1.27.3 attempt had one test-node bind rejected with EPERM; a standard
+library-only rebind control reproduces4/1000 EPERM results on that phone, and a
+separate10-repeat REALITY/testpre control passes. No protocol failure is hidden
+by that fixture attribution. New dependency CI and final APK acceptance remain
+required; later dated publication evidence supersedes candidate-only status.
