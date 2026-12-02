@@ -2,13 +2,7 @@ module github.com/Tozward/v2rayNG-n/native/singtun
 
 go 1.27
 
-require (
-	github.com/2dust/AndroidLibXrayLite v0.0.0
-	github.com/sagernet/netlink v0.0.0-20261125120807-b006b90aa077
-	github.com/sagernet/sing v0.9.7-0.20261023115510-03a6cce64bf7
-	github.com/sagernet/sing-tun v0.9.7-0.20261023115453-611d83b7a57b
-	golang.org/x/sys v0.49.0
-)
+require github.com/2dust/AndroidLibXrayLite v0.0.0
 
 require (
 	github.com/apernet/quic-go v0.61.1-0.20260806010916-184d081eef3e // indirect
@@ -44,7 +38,10 @@ require (
 	github.com/robfig/cron/v3 v3.0.1 // indirect
 	github.com/sagernet/fswatch v0.1.2 // indirect
 	github.com/sagernet/gvisor v0.0.0-20260727.0-sing-box-mod.1 // indirect
+	github.com/sagernet/netlink v0.0.0-20261125120807-b006b90aa077 // indirect
 	github.com/sagernet/nftables v0.3.0-mod.4.0.20261114074246-0b310c3e010b // indirect
+	github.com/sagernet/sing v0.9.7-0.20261023115510-03a6cce64bf7 // indirect
+	github.com/sagernet/sing-tun v0.9.7-0.20261023115453-611d83b7a57b // indirect
 	github.com/vishvananda/netlink v1.3.1 // indirect
 	github.com/vishvananda/netns v0.0.5 // indirect
 	github.com/wlynxg/anet v0.0.5 // indirect
@@ -58,6 +55,7 @@ require (
 	golang.org/x/mobile v0.0.0-20261011034528-197770444867 // indirect
 	golang.org/x/net v0.62.0 // indirect
 	golang.org/x/sync v0.24.0 // indirect
+	golang.org/x/sys v0.49.0 // indirect
 	golang.org/x/text v0.43.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 	golang.zx2c4.com/wintun v0.0.0-20230126152724-0fa3db229ce2 // indirect
@@ -73,6 +71,6 @@ require (
 
 replace github.com/2dust/AndroidLibXrayLite => ../../AndroidLibXrayLite
 
-replace github.com/xtls/xray-core => github.com/Tozward/Xray-core-socks-uds v0.0.0-20261202030149-4ebac5ac2f84
+replace github.com/xtls/xray-core => github.com/Tozward/Xray-core-socks-uds v0.0.0-20261202120846-10e13197239e
 
-replace github.com/sagernet/sing-tun => github.com/Tozward/sing-tun v0.9.7-0.20261202030015-0b08edba31cc
+replace github.com/sagernet/sing-tun => github.com/Tozward/sing-tun v0.9.7-0.20261202120456-f1dea304c212

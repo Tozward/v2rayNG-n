@@ -45,6 +45,10 @@ evidence that this Android integration outperforms HEV or consumes less energy.
 
 ## Retired SOCKS-backed Sing TUN implementation
 
+This section records the implementation shipped by earlier experimental builds.
+The bridge and its JNI controller have been removed. The saved `sing` key
+still selects Sing native TUN.
+
 ```
 Android VpnService fd -> sing-tun NewGo -> authenticated loopback SOCKS5
                      -> existing Xray routing/DNS/outbound -> selected node
@@ -120,9 +124,8 @@ original outbound socket remains owned by Xray. UDP enters the same dispatcher w
 per-destination routing and FakeDNS reply restoration. There is no added SOCKS
 session or forwarding pipe in this path and no end-to-end zero-copy claim.
 
-`GoConn.Splice` and the directional APIs are engine-owned socket I/O, not Linux
-`splice(2)`. Existing HEV and SOCKS-backed Sing choices remain available for
-comparison, including Xray's existing TCP kernel-splice path. The
+`GoConn.Splice` and the directional APIs are engine-owned socket I/O. Xray's
+existing TCP kernel-splice path and the HEV backend remain available. The
 [matched Linux measurements](https://github.com/Tozward/Xray-core-socks-uds/blob/43050801/docs/native-sing-tun.md#verified-bidirectional-handoff-and-local-aggregation)
 cover 51 cases and 153 uninstrumented rows. At matched MTU9000, native
 bidirectional handoff with local aggregation improves duplex throughput and CPU
@@ -157,22 +160,18 @@ Xray replaces its local listener. No periodic Java polling, JNI packet callback,
 or additional standalone service is introduced. Unselected Sing TUN creates no
 stack, forwarding sockets, or maintenance workers.
 
-Both the existing Xray wrapper and this adapter are bound in one gomobile
-invocation and share one `libgojni.so`/Go runtime per ABI. The upstream submodule
-is not modified. CI checks both Java bindings and all four native ABIs, plus
-the existing HEV JNI and root executable payloads in both distributions.
+Gomobile binds only the integrated Xray wrapper with `with_sing_tun`, producing
+one `libgojni.so` per ABI. CI checks the core Java binding, all four native ABIs,
+and the existing HEV JNI and root executable payloads in both distributions.
 
 ## Validation
 
-Native tests cover authenticated SOCKS TCP/UDP forwarding, exact destination and
-payload preservation, IPv4/IPv6, DNS-port UDP, MTU validation, cancellation during
-a stalled handshake, idempotent stop, and refusal to dial remote addresses.
-The disposable Linux CI runner additionally exercises a real kernel TUN fd,
-network reset, stop/restart, duplicate start rejection, and caller fd ownership.
+The integrated core owns native TCP, UDP, DNS and TUN descriptor coverage, with
+the privileged kernel suites in the Xray and sing-tun repositories.
 JVM regressions cover legacy backend preference mapping, explicit selection,
 persisted selection/error rollback, native prefixes/settings, custom TUN
 preservation/duplicate rejection and reload-reader decisions. The Android smoke
-scenario exercises all four choices, TCP/UDP, duplicate start, restart, setup
+scenario exercises all three choices, TCP/UDP, duplicate start, restart, setup
 failure, repeated stop, stop during setup and explicit
 custom TUN overrides. CI also runs the full Play Store and F-Droid test/assembly
 matrix; configured scenarios are not runtime evidence until their run passes.

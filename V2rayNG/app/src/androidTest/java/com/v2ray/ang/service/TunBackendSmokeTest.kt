@@ -125,13 +125,13 @@ class TunBackendSmokeTest {
 
             // The explicit custom protocol owns the sole reader even when the saved
             // choice would otherwise start a different core or an external SOCKS stack.
-            for ((protocol, selected) in listOf("tun" to TunBackend.SING_NATIVE, "sing-tun" to TunBackend.SING)) {
-                MmkvManager.encodeSettings(AppConfig.PREF_TUN_BACKEND, selected.key)
+            for ((protocol, savedKey) in listOf("tun" to TunBackend.SING_NATIVE.key, "sing-tun" to "sing")) {
+                MmkvManager.encodeSettings(AppConfig.PREF_TUN_BACKEND, savedKey)
                 MmkvManager.encodeServerRaw(customGuid, customTunConfig(protocol))
                 LauncherManager.startService(context, customGuid)
                 awaitTransfer(if (protocol == "tun") TunBackend.XRAY else TunBackend.SING_NATIVE)
                 assertTransfer(udp = true)
-                assertEquals(TunBackend.fromSettings(selected.key, true), SettingsManager.getTunBackend())
+                assertEquals(TunBackend.fromSettings(savedKey, true), SettingsManager.getTunBackend())
                 stopAndAwait()
             }
 

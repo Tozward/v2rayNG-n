@@ -65,7 +65,8 @@ class SettingsViewModelTest {
             mockStatic(MMKV::class.java).use { staticMock ->
                 staticMock.`when`<MMKV> { MMKV.mmkvWithID("SETTING", MMKV.MULTI_PROCESS_MODE) }.thenReturn(settings)
                 LogUtil.refreshLogLevel()
-                val model = SettingsViewModel(mock<Application>(), { true }, {}, TunBackend.SING) {
+                val legacySelection = TunBackend.fromSettings("sing", false)
+                val model = SettingsViewModel(mock<Application>(), { true }, {}, legacySelection) {
                     throw IllegalStateException("write failed")
                 }.also { models.add(it) }
                 assertEquals(TunBackend.SING_NATIVE, model.tunBackend.value)
@@ -89,7 +90,7 @@ class SettingsViewModelTest {
             mockStatic(MMKV::class.java).use { staticMock ->
                 staticMock.`when`<MMKV> { MMKV.mmkvWithID("SETTING", MMKV.MULTI_PROCESS_MODE) }.thenReturn(settings)
                 LogUtil.refreshLogLevel()
-                for (backend in listOf(TunBackend.SING, TunBackend.SING_NATIVE)) {
+                for (backend in listOf(TunBackend.XRAY, TunBackend.SING_NATIVE)) {
                     val model = SettingsViewModel(mock<Application>(), { true }, {}, TunBackend.HEV) {
                         throw IllegalStateException("write failed")
                     }.also { models.add(it) }
@@ -141,7 +142,7 @@ class SettingsViewModelTest {
                 stored.set(backend)
             }.also { models.add(it) }
             assertEquals(TunBackend.HEV, model.tunBackend.value)
-            model.setTunBackend(TunBackend.SING)
+            model.setTunBackend(TunBackend.SING_NATIVE)
             assertEquals(TunBackend.SING_NATIVE, model.tunBackend.value)
             assertTrue(writeStarted.await(5, TimeUnit.SECONDS))
             model.setTunBackend(TunBackend.XRAY)

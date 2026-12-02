@@ -55,8 +55,6 @@ jobs:
       run: |
         go test -race -tags with_sing_tun -timeout 60s ./...
         go vet -tags with_sing_tun ./...
-        go test -race -tags with_sing_tun -c -o "$RUNNER_TEMP/singtun.test" .
-        sudo "$RUNNER_TEMP/singtun.test" -test.run TestKernelFD -test.count 20 -test.v -test.timeout 120s
 
     - name: Setup Android SDK
       uses: android-actions/setup-android@v4
@@ -103,7 +101,7 @@ jobs:
       uses: actions/cache/restore@v6
       with:
         path: V2rayNG/app/libs/libv2ray.aar
-        key: sing-core-${{ runner.os }}-${{ env.NDK_HOME }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('.git/modules/AndroidLibXrayLite/HEAD', 'AndroidLibXrayLite/go.mod', 'native/singtun/go.mod', 'native/singtun/go.sum', 'native/singtun/controller.go', 'native/singtun/core_android.go', 'native/singtun/device_linux.go', 'native/singtun/device_other.go', 'compile-singtun.sh', 'LICENSE') }}
+        key: sing-core-${{ runner.os }}-${{ env.NDK_HOME }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('.git/modules/AndroidLibXrayLite/HEAD', 'AndroidLibXrayLite/go.mod', 'native/singtun/go.mod', 'native/singtun/go.sum', 'native/singtun/core.go', 'compile-singtun.sh', 'LICENSE') }}
 
     - name: Build integrated core
       if: steps.cache-integrated-core.outputs.cache-hit != 'true'

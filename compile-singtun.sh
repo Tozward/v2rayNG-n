@@ -4,7 +4,7 @@ set -euo pipefail
 repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$repo_dir/native/singtun"
 
-# Bind both packages in one invocation: separate AARs would embed two Go runtimes.
+# Bind the integrated core in a single Go JNI library per ABI.
 mobile_version=$(go list -m -f '{{.Version}}' golang.org/x/mobile)
 go install "golang.org/x/mobile/cmd/gomobile@$mobile_version"
 go install "golang.org/x/mobile/cmd/gobind@$mobile_version"
@@ -15,7 +15,7 @@ mkdir -p "$repo_dir/V2rayNG/app/libs"
 gomobile bind -target=android -androidapi 24 -tags=with_sing_tun -trimpath \
   -ldflags='-s -w -buildid= -checklinkname=0' \
   -o "$repo_dir/V2rayNG/app/libs/libv2ray.aar" \
-  . github.com/2dust/AndroidLibXrayLite
+  github.com/2dust/AndroidLibXrayLite
 
 python3 - "$repo_dir/V2rayNG/app/libs/libv2ray.aar" "$repo_dir/LICENSE" <<'PY'
 import io
@@ -46,8 +46,8 @@ notices.append('Go runtime\n' + Path(go_root, 'LICENSE').read_text())
 with ZipFile(sys.argv[1], 'a', compression=ZIP_DEFLATED) as aar:
     aar.writestr('assets/sing-tun-LICENSE.txt', '\n\n'.join(notices))
     with ZipFile(io.BytesIO(aar.read('classes.jar'))) as classes:
-        for name in ('libv2ray/CoreController.class', 'singtun/Controller.class'):
-            assert name in classes.namelist(), f'Missing Java binding: {name}'
+        assert 'libv2ray/CoreController.class' in classes.namelist()
+        assert 'singtun/Controller.class' not in classes.namelist()
     for abi in ('arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'):
         assert aar.getinfo(f'jni/{abi}/libgojni.so').file_size > 0
 print('Verified combined Xray/Sing TUN AAR with one Go JNI library per ABI')

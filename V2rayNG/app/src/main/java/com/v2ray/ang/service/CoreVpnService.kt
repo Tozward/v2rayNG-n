@@ -417,7 +417,6 @@ class CoreVpnService : VpnService(), ServiceControl {
                 isRunningProvider = { isRunning },
                 restartCallback = { runTun2socks() }
             )
-            TunBackend.SING -> SingTunService(vpnInterface)
             TunBackend.XRAY, TunBackend.SING_NATIVE -> null
         }
 

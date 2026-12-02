@@ -1,7 +1,7 @@
-github.com/Tozward/Xray-core-socks-uds v0.0.0-20261202030149-4ebac5ac2f84 h1:okKLApV4XpMMb7jwpAiZ2Z3ZqmAYeZeoyjDVJRFWYSI=
-github.com/Tozward/Xray-core-socks-uds v0.0.0-20261202030149-4ebac5ac2f84/go.mod h1:1jaYC9vsNT4Xe3XZKAcQNBWdzMnktBD1M4MPpOorUN0=
-github.com/Tozward/sing-tun v0.9.7-0.20261202030015-0b08edba31cc h1:L7xCOL/j1Z6zWUw1xCa5u7gH3Ur0eQSFOYGT3IjIqjk=
-github.com/Tozward/sing-tun v0.9.7-0.20261202030015-0b08edba31cc/go.mod h1:4zbFh2PyjeJikVCvcjdOC+wL71Jg6Kw+z5OKrLRdfOk=
+github.com/Tozward/Xray-core-socks-uds v0.0.0-20261202120846-10e13197239e h1:D3/5cAfy1LhMf/DhEZKPOA3wK0P7swBmfUJVC1IZHPw=
+github.com/Tozward/Xray-core-socks-uds v0.0.0-20261202120846-10e13197239e/go.mod h1:/7J8dmywzqtgudPQctUMkqvDiHXeJs90P+qkOCiz83A=
+github.com/Tozward/sing-tun v0.9.7-0.20261202120456-f1dea304c212 h1:3yQcfNN/Z15U58SvE4kPFvVHTdyUj27pQfMo2WFXJkc=
+github.com/Tozward/sing-tun v0.9.7-0.20261202120456-f1dea304c212/go.mod h1:4zbFh2PyjeJikVCvcjdOC+wL71Jg6Kw+z5OKrLRdfOk=
 github.com/apernet/quic-go v0.61.1-0.20260806010916-184d081eef3e h1:5mgtR5gwIgBKMiGI1QdXldZZ+SNor06Nbu1wCBulQBg=
 github.com/apernet/quic-go v0.61.1-0.20260806010916-184d081eef3e/go.mod h1:x7qxEvX6MCVtDuBKHj3E+88+BtrbEMuAL5qGUKItjW8=
 github.com/chzyer/logex v1.1.10/go.mod h1:+Ywpsq7O8HXn0nuIou7OrIPyXbp3wmkHB+jjWRnGsAI=

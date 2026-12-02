@@ -76,10 +76,8 @@ class CoreTunConfigTest {
         assertNull(settings?.address)
         assertNull(settings?.tcpLocalJumbo)
         assertSame(sniffing, inbound.sniffing)
-        listOf(TunBackend.HEV, TunBackend.SING).forEach { backend ->
-            assertThrows(IllegalArgumentException::class.java) {
-                CoreConfigManager.configureTunInbound(template(), backend, 1400, VpnInterfaceAddressConfig.OPTION_1, false)
-            }
+        assertThrows(IllegalArgumentException::class.java) {
+            CoreConfigManager.configureTunInbound(template(), TunBackend.HEV, 1400, VpnInterfaceAddressConfig.OPTION_1, false)
         }
     }
 
@@ -239,7 +237,7 @@ class CoreTunConfigTest {
             val config = when (backend) {
                 TunBackend.XRAY -> """{"inbounds":[{"protocol":"tun"}]}"""
                 TunBackend.SING_NATIVE -> """{"inbounds":[{"protocol":"sing-tun"}]}"""
-                TunBackend.HEV, TunBackend.SING -> """{"inbounds":[{"protocol":"socks"}]}"""
+                TunBackend.HEV -> """{"inbounds":[{"protocol":"socks"}]}"""
             }
             val explicit = CoreConfigManager.explicitTunBackend(JsonParser.parseString(config).asJsonObject)
             assertEquals(backend, CoreConfigManager.resolveTunBackend(explicit, backend, backend))
