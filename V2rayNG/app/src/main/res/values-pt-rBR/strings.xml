@@ -304,7 +304,6 @@
     <string name="title_translators">Tradutores</string>
     <string name="title_tg_channel">Canal do Telegram</string>
 
-    <string name="title_pref_promotion">Promoção</string>
 
     <string name="title_pref_auto_update_subscription">Atualizar assinaturas automaticamente</string>
     <string name="summary_pref_auto_update_subscription">Atualiza suas assinaturas automaticamente em intervalos definidos em segundo plano. Dependendo do dispositivo, este recurso pode nem sempre funcionar</string>
