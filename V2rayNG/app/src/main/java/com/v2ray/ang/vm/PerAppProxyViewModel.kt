@@ -17,14 +17,14 @@ import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import java.text.Collator
 
@@ -35,22 +35,27 @@ import java.text.Collator
 class PerAppProxyViewModel internal constructor(
     application: Application,
     private val savedStateHandle: SavedStateHandle,
+    private val filterDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val loadAppList: suspend (Context) -> List<AppInfo>
 ) : BaseViewModel(application) {
 
     constructor(application: Application, savedStateHandle: SavedStateHandle) :
-            this(application, savedStateHandle, AppManagerUtil::loadNetworkAppList)
+            this(application, savedStateHandle, loadAppList = AppManagerUtil::loadNetworkAppList)
 
     // Blacklist (apps to be proxied or bypassed)
     private val _blacklist = MutableStateFlow(loadBlacklist())
     val blacklist: StateFlow<Set<String>> = _blacklist.asStateFlow()
 
     // UI states
-    private val _allApps = MutableStateFlow<List<AppInfo>?>(null)
+    private data class AppListSnapshot(val apps: List<AppInfo>?, val query: String)
+
     val searchQuery: StateFlow<String> = savedStateHandle.getStateFlow(SEARCH_QUERY, "")
-    val displayedApps: StateFlow<List<AppInfo>> = combine(_allApps, searchQuery) { apps, query ->
-        applyFilter(apps.orEmpty(), query)
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private var appListSnapshot = AppListSnapshot(null, searchQuery.value)
+    private val _displayedApps = MutableStateFlow<List<AppInfo>>(emptyList())
+    val displayedApps: StateFlow<List<AppInfo>> = _displayedApps.asStateFlow()
+    private var filterJob: Job? = null
+    private var bulkSelectionJob: Job? = null
+    private val pendingBulkSelections = mutableSetOf<Job>()
 
     private val _perAppProxyEnabled = MutableStateFlow(
         MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY, false)
@@ -66,6 +71,7 @@ class PerAppProxyViewModel internal constructor(
 
     // Blacklist operations
     fun toggle(packageName: String) {
+        cancelBulkSelections()
         val currentSelection = _blacklist.value
         val newSelection = if (packageName in currentSelection) {
             currentSelection - packageName
@@ -105,7 +111,7 @@ class PerAppProxyViewModel internal constructor(
     // Load and filter apps
     fun loadApps(context: Context = getApplication<Application>()) {
         val applicationContext = context.applicationContext
-        if (_allApps.value != null || isAppListLoading) return
+        if (appListSnapshot.apps != null || isAppListLoading) return
 
         isAppListLoading = true
         launchLoading {
@@ -114,9 +120,10 @@ class PerAppProxyViewModel internal constructor(
                     loadAppList(applicationContext)
                 }
                 val selectedPackages = _blacklist.value
-                _allApps.value = withContext(Dispatchers.Default) {
+                val sorted = withContext(Dispatchers.Default) {
                     sortApps(list, selectedPackages)
                 }
+                updateAppList(appListSnapshot.copy(apps = sorted))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -129,6 +136,20 @@ class PerAppProxyViewModel internal constructor(
 
     fun filterApps(query: String) {
         savedStateHandle[SEARCH_QUERY] = query
+        updateAppList(appListSnapshot.copy(query = query))
+    }
+
+    private fun updateAppList(snapshot: AppListSnapshot) {
+        // Keep the loaded list and current input in one main-thread snapshot.
+        // Independent combine collectors can otherwise pair a new list with an
+        // older query, briefly displaying apps excluded by already-entered input.
+        appListSnapshot = snapshot
+        filterJob?.cancel()
+        filterJob = viewModelScope.launch {
+            val filtered = withContext(filterDispatcher) { applyFilter(snapshot.apps.orEmpty(), snapshot.query) }
+            // A completed older Default task must not replace a newer request.
+            if (appListSnapshot === snapshot) _displayedApps.value = filtered
+        }
     }
 
     private fun applyFilter(apps: List<AppInfo>, query: String): List<AppInfo> {
@@ -139,9 +160,6 @@ class PerAppProxyViewModel internal constructor(
                     it.packageName.contains(query, ignoreCase = true)
         }
     }
-
-    // The published list is filtered asynchronously; actions must use the latest input.
-    private fun currentVisibleApps(): List<AppInfo> = applyFilter(_allApps.value.orEmpty(), searchQuery.value)
 
     private fun sortApps(apps: List<AppInfo>, selectedPackages: Set<String>): List<AppInfo> {
         val collator = Collator.getInstance()
@@ -159,23 +177,47 @@ class PerAppProxyViewModel internal constructor(
     }
 
     // Bulk actions
-    fun selectAll() {
-        val visibleApps = currentVisibleApps()
-        val currentSelection = _blacklist.value
-        val allSelected = visibleApps.all { it.packageName in currentSelection }
-        val newSelection = currentSelection.toMutableSet().apply {
-            visibleApps.forEach { app ->
-                if (allSelected) remove(app.packageName) else add(app.packageName)
+    fun selectAll() = enqueueBulkSelection(invert = false)
+
+    fun invertSelection() = enqueueBulkSelection(invert = true)
+
+    private fun enqueueBulkSelection(invert: Boolean) {
+        val snapshot = appListSnapshot
+        val previous = bulkSelectionJob
+        lateinit var operation: Job
+        operation = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            try {
+                // Preserve click order while each operation retains its own query.
+                previous?.join()
+                val packageNames = withContext(filterDispatcher) {
+                    applyFilter(snapshot.apps.orEmpty(), snapshot.query).map { it.packageName }
+                }
+                val currentSelection = _blacklist.value
+                val newSelection = if (invert) {
+                    AppSelection.invert(currentSelection, packageNames)
+                } else {
+                    val allSelected = packageNames.all { it in currentSelection }
+                    currentSelection.toMutableSet().apply {
+                        if (allSelected) removeAll(packageNames.toSet()) else addAll(packageNames)
+                    }
+                }
+                replaceBlacklist(newSelection)
+                enablePerAppProxyAndRestart()
+            } finally {
+                pendingBulkSelections.remove(operation)
+                if (bulkSelectionJob === operation) bulkSelectionJob = null
             }
         }
-        replaceBlacklist(newSelection)
-        enablePerAppProxyAndRestart()
+        pendingBulkSelections.add(operation)
+        bulkSelectionJob = operation
+        operation.start()
     }
 
-    fun invertSelection() {
-        val packageNames = currentVisibleApps().map { it.packageName }
-        replaceBlacklist(AppSelection.invert(_blacklist.value, packageNames))
-        enablePerAppProxyAndRestart()
+    private fun cancelBulkSelections() {
+        val pending = pendingBulkSelections.toList()
+        pendingBulkSelections.clear()
+        bulkSelectionJob = null
+        pending.forEach { it.cancel() }
     }
 
     fun selectProxyAppAuto() {
@@ -243,7 +285,7 @@ class PerAppProxyViewModel internal constructor(
     }
 
     private suspend fun applyProxyAppList(content: String, forceGoogleApps: Boolean): Boolean {
-        val installedApps = _allApps.value ?: return false
+        val installedApps = appListSnapshot.apps ?: return false
 
         try {
             val proxyAppList = if (content.isEmpty()) {
@@ -262,6 +304,7 @@ class PerAppProxyViewModel internal constructor(
                     forceGoogleApps = forceGoogleApps
                 )
             }
+            cancelBulkSelections()
             replaceBlacklist(newBlacklist)
         } catch (e: CancellationException) {
             throw e

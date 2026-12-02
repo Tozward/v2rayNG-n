@@ -11,6 +11,12 @@ import com.tencent.mmkv.MMKV
 import com.v2ray.ang.dto.AppInfo
 import com.v2ray.ang.handler.SettingsChangeManager
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.yield
+import kotlin.coroutines.CoroutineContext
+import java.util.concurrent.ConcurrentLinkedDeque
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -52,7 +58,7 @@ class PerAppProxyViewModelTest {
                 models.forEachIndexed { index, model -> put("per-app-$index", model) }
                 clear()
             }
-            // Eager stateIn collectors must stop before replacing their Main dispatcher.
+            // Owned filtering and bulk tasks must stop before replacing their Main dispatcher.
             runBlocking { withTimeout(5_000) { jobs.joinAll() } }
         } finally {
             try { Dispatchers.resetMain() } finally { mainDispatcher.close() }
@@ -86,9 +92,9 @@ class PerAppProxyViewModelTest {
             assertFalse(emissions.any { it.size == 2 })
 
             model.selectAll()
-            assertEquals(setOf("com.example.target"), model.blacklist.value)
+            withTimeout(5_000) { model.blacklist.first { it == setOf("com.example.target") } }
             model.invertSelection()
-            assertTrue(model.blacklist.value.isEmpty())
+            withTimeout(5_000) { model.blacklist.first { it.isEmpty() } }
             SettingsChangeManager.consumeRestartService()
 
             model.filterApps("com.example.other")
@@ -132,11 +138,28 @@ class PerAppProxyViewModelTest {
 
             model.filterApps("target")
             model.selectAll()
-            assertEquals(setOf("com.example.target"), model.blacklist.value)
+            withTimeout(5_000) { model.blacklist.first { it == setOf("com.example.target") } }
 
             model.filterApps("other")
             model.invertSelection()
-            assertEquals(setOf("com.example.target", "com.example.other"), model.blacklist.value)
+            withTimeout(5_000) { model.blacklist.first { it == setOf("com.example.target", "com.example.other") } }
+            SettingsChangeManager.consumeRestartService()
+        }
+    }
+
+    @Test
+    fun consecutiveBulkClicksApplyInOrderUsingEachCapturedQuery() = runBlocking(mainDispatcher) {
+        withSettingsStorage {
+            val model = PerAppProxyViewModel(mock<Application>(), SavedStateHandle()) { sampleApps() }
+                .also { models.add(it) }
+            model.loadApps(appContext())
+            withTimeout(5_000) { model.displayedApps.first { it.size == 2 } }
+            model.selectAll()
+            model.filterApps("target")
+            model.invertSelection()
+            val operations = checkNotNull(model.viewModelScope.coroutineContext[Job]).children.toList()
+            withTimeout(5_000) { operations.joinAll() }
+            assertEquals(setOf("com.example.other"), model.blacklist.value)
             SettingsChangeManager.consumeRestartService()
         }
     }
@@ -168,6 +191,87 @@ class PerAppProxyViewModelTest {
                 model.loadApps(context)
                 assertEquals(2, withTimeout(5_000) { model.displayedApps.first { it.size == 2 } }.size)
             }
+        }
+    }
+
+    @Test
+    fun outOfOrderFilterTasksNeverPublishAnEarlierQueryWithTheNewList() = runBlocking(mainDispatcher) {
+        withSettingsStorage {
+            val filters = ReverseQueuedDispatcher()
+            val loadEntered = CompletableDeferred<Unit>()
+            val pendingApps = CompletableDeferred<List<AppInfo>>()
+            val saved = SavedStateHandle()
+            val model = PerAppProxyViewModel(mock<Application>(), saved, filters) {
+                loadEntered.complete(Unit)
+                pendingApps.await()
+            }.also { models.add(it) }
+            val owner = checkNotNull(model.viewModelScope.coroutineContext[Job])
+            val emissions = mutableListOf<List<AppInfo>>()
+            val observer = launch(start = CoroutineStart.UNDISPATCHED) {
+                model.displayedApps.collect { emissions.add(it) }
+            }
+            suspend fun drainNewestFirst() {
+                // Let viewModelScope enqueue its Default work first.
+                yield()
+                var remaining = 1000
+                while (filters.runNewest()) {
+                    check(--remaining > 0) { "filter dispatcher did not drain" }
+                    yield()
+                }
+                yield()
+            }
+            try {
+                model.loadApps(appContext())
+                withTimeout(5_000) { loadEntered.await() }
+                // The query update and completed scan both queue filtering work.
+                // Process them newest-first to force the old pending request to
+                // resume after the request for the already-entered target query.
+                model.filterApps("stale")
+                model.filterApps("target")
+                pendingApps.complete(sampleApps())
+                withTimeout(5_000) { model.isLoading.first { !it } }
+                drainNewestFirst()
+                assertEquals(listOf("com.example.target"), model.displayedApps.value.map { it.packageName })
+                assertFalse(emissions.any { apps -> apps.any { it.packageName != "com.example.target" } })
+                assertEquals("target", saved.get<String>("per_app_search_query"))
+
+                // A later query must also win while an earlier filter is queued.
+                model.filterApps("")
+                model.filterApps("other")
+                model.selectAll()
+                // Changing the visible query after the click must not retarget
+                // the already queued bulk operation to the newer query.
+                model.filterApps("target")
+                drainNewestFirst()
+                assertEquals(setOf("com.example.other"), model.blacklist.value)
+                assertEquals(listOf("com.example.target"), model.displayedApps.value.map { it.packageName })
+
+                // A pending select-all would clear this newer single selection
+                // if it were allowed to apply after the user's toggle.
+                model.filterApps("")
+                model.selectAll()
+                yield()
+                model.toggle("com.example.target")
+                drainNewestFirst()
+                assertEquals(setOf("com.example.target", "com.example.other"), model.blacklist.value)
+                SettingsChangeManager.consumeRestartService()
+            } finally {
+                observer.cancelAndJoin()
+                ViewModelStore().apply { put("queued-filter", model); clear() }
+                drainNewestFirst()
+                withTimeout(5_000) { owner.join() }
+                models.remove(model)
+            }
+        }
+    }
+
+    private class ReverseQueuedDispatcher : CoroutineDispatcher() {
+        private val tasks = ConcurrentLinkedDeque<Runnable>()
+        override fun dispatch(context: CoroutineContext, block: Runnable) { tasks.addLast(block) }
+        fun runNewest(): Boolean {
+            val task = tasks.pollLast() ?: return false
+            task.run()
+            return true
         }
     }
 
