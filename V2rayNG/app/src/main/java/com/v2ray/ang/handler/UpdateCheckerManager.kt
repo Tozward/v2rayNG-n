@@ -12,6 +12,7 @@ import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -50,38 +51,52 @@ object UpdateCheckerManager {
         return releases ?: throw IOException("Invalid release response")
     }
 
+    internal suspend fun loadReleaseCandidates(
+        includePreRelease: Boolean,
+        fetch: suspend (String) -> String
+    ): List<GitHubRelease> = coroutineScope {
+        val previews = if (includePreRelease) async {
+            parseReleases(fetch(releaseUrl(true)), includePreRelease = true)
+        } else null
+        // A release marked Latest can be absent from the paginated release list.
+        val latest = parseReleases(fetch(releaseUrl(false)), includePreRelease = false).single()
+        if (previews == null) return@coroutineScope listOf(latest)
+
+        val stableVersion = parseVersion(latest.tagName) ?: throw IOException("Invalid latest release tag")
+        listOf(latest) + previews.await().filter { release ->
+            release.prerelease && parseVersion(release.tagName)?.let { it > stableVersion } == true
+        }
+    }
+
     suspend fun checkForUpdate(
         includePreRelease: Boolean,
         activeProxyPort: Int? = null,
         quick: Boolean = false
-    ): CheckUpdateResult {
-        val response = withContext(Dispatchers.IO) {
-            val url = releaseUrl(includePreRelease)
-            val timeout = if (quick) 3500 else 5000
-            if (activeProxyPort != null && activeProxyPort !in 1..65535) {
-                throw IOException("Invalid running proxy port")
-            }
-            val request = Request.Builder().url(url)
-                .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", "v2rayNG/${BuildConfig.VERSION_NAME}")
-                .build()
-            // Keep proxy credentials on the proxy's authentication exchange, never
-            // on the tunneled GitHub request. Both metadata and APK IO cancel promptly.
-            executeRequest(updateClient(activeProxyPort ?: 0, timeout.toLong()), request) { result ->
-                if (!result.isSuccessful) throw IOException("Release check returned ${result.code}")
-                result.body.string()
+    ): CheckUpdateResult = withContext(Dispatchers.Default) {
+        if (activeProxyPort != null && activeProxyPort !in 1..65535) {
+            throw IOException("Invalid running proxy port")
+        }
+        val client = updateClient(activeProxyPort ?: 0, if (quick) 3500L else 5000L)
+        val releases = loadReleaseCandidates(includePreRelease) { url ->
+            withContext(Dispatchers.IO) {
+                val request = Request.Builder().url(url)
+                    .header("Accept", "application/vnd.github+json")
+                    .header("User-Agent", "v2rayNG/${BuildConfig.VERSION_NAME}")
+                    .build()
+                // Proxy credentials are sent only in response to proxy authentication.
+                executeRequest(client, request) { result ->
+                    if (!result.isSuccessful) throw IOException("Release check returned ${result.code}")
+                    result.body.string()
+                }
             }
         }
-        return withContext(Dispatchers.Default) {
-            val releases = parseReleases(response, includePreRelease)
-            selectUpdate(
-                releases,
-                BuildConfig.VERSION_NAME,
-                includePreRelease,
-                Build.SUPPORTED_ABIS.asList(),
-                BuildConfig.APPLICATION_ID.endsWith(".fdroid")
-            )
-        }
+        selectUpdate(
+            releases,
+            BuildConfig.VERSION_NAME,
+            includePreRelease,
+            Build.SUPPORTED_ABIS.asList(),
+            BuildConfig.APPLICATION_ID.endsWith(".fdroid")
+        )
     }
 
     internal fun selectUpdate(

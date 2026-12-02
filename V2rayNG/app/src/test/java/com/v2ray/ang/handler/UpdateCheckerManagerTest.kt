@@ -2,6 +2,7 @@ package com.v2ray.ang.handler
 
 import com.v2ray.ang.dto.CheckUpdateResult
 import com.v2ray.ang.dto.GitHubRelease
+import com.v2ray.ang.util.JsonUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -44,6 +45,63 @@ class UpdateCheckerManagerTest {
         assertEquals("v2.3.11.2", UpdateCheckerManager.parseReleases(stable, false).single().tagName)
         val previews = """[{"tag_name":"v2.3.12-testpre.1","body":"","assets":[],"prerelease":true}]"""
         assertEquals("v2.3.12-testpre.1", UpdateCheckerManager.parseReleases(previews, true).single().tagName)
+    }
+
+    @Test
+    fun latestStableWinsWhenTheReleaseListContainsOnlyItsRc() = runBlocking {
+        val stable = release("v2.4.3.2", prerelease = false, assets = listOf(asset("2.4.3.2", "arm64-v8a", 42)))
+        val rc = release("v2.4.3.2-rc.1")
+        val candidates = UpdateCheckerManager.loadReleaseCandidates(includePreRelease = true) { url ->
+            when (url) {
+                UpdateCheckerManager.releaseUrl(false) -> JsonUtil.toJson(stable)
+                UpdateCheckerManager.releaseUrl(true) -> JsonUtil.toJson(listOf(rc))
+                else -> error("Unexpected release URL")
+            }
+        }
+
+        for (current in listOf("2.3.4.1", "2.4.3.2-rc.1")) {
+            val result = UpdateCheckerManager.selectUpdate(candidates, current, true, listOf("arm64-v8a"), false)
+            assertEquals("2.4.3.2", result.latestVersion)
+            assertFalse(result.isPreRelease)
+            assertEquals("https://api.github.com/repos/Tozward/v2rayNG-n/releases/assets/42", result.downloadUrl)
+        }
+    }
+
+    @Test
+    fun enabledChannelStillOffersAPreviewNewerThanLatestStable() = runBlocking {
+        val stable = release("v2.4.3.2", prerelease = false)
+        val rc = release("v2.4.3.3-rc.1")
+        val candidates = UpdateCheckerManager.loadReleaseCandidates(includePreRelease = true) { url ->
+            if (url == UpdateCheckerManager.releaseUrl(false)) JsonUtil.toJson(stable)
+            else JsonUtil.toJson(listOf(rc, stable))
+        }
+        assertEquals(listOf(stable, rc), candidates)
+        val result = UpdateCheckerManager.selectUpdate(candidates, "2.4.3.2", true, listOf("arm64-v8a"), false)
+        assertEquals("2.4.3.3-rc.1", result.latestVersion)
+        assertTrue(result.isPreRelease)
+    }
+
+    @Test
+    fun supersededRcIsNotOfferedWhenItsStableApkIsUnavailable() = runBlocking {
+        val candidates = UpdateCheckerManager.loadReleaseCandidates(includePreRelease = true) { url ->
+            if (url == UpdateCheckerManager.releaseUrl(false)) {
+                JsonUtil.toJson(release("v2.4.3.2", prerelease = false, assets = emptyList()))
+            } else {
+                JsonUtil.toJson(listOf(release("v2.4.3.2-rc.1")))
+            }
+        }
+        val result = UpdateCheckerManager.selectUpdate(candidates, "2.3.4.1", true, listOf("arm64-v8a"), false)
+        assertFalse(result.hasUpdate)
+    }
+
+    @Test
+    fun disabledChannelOnlyLoadsTheLatestEndpoint() = runBlocking {
+        val stable = release("v2.4.3.2", prerelease = false)
+        val candidates = UpdateCheckerManager.loadReleaseCandidates(includePreRelease = false) { url ->
+            assertEquals(UpdateCheckerManager.releaseUrl(false), url)
+            JsonUtil.toJson(stable)
+        }
+        assertEquals(listOf(stable), candidates)
     }
 
     @Test

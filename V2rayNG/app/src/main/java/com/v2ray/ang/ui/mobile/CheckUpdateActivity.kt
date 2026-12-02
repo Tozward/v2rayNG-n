@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -21,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -225,6 +227,11 @@ fun CheckUpdateScreen(
             }
             if (progress != null) {
                 val percentage = (progress ?: 0).coerceIn(0, 100)
+                val animatedProgress by animateFloatAsState(
+                    targetValue = percentage / 100f,
+                    animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+                    label = "updateDownloadProgress"
+                )
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -242,12 +249,8 @@ fun CheckUpdateScreen(
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             LinearProgressIndicator(
-                                progress = { percentage / 100f },
-                                modifier = Modifier.fillMaxWidth().height(8.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                                gapSize = 0.dp,
-                                drawStopIndicator = {}
+                                progress = { animatedProgress },
+                                modifier = Modifier.fillMaxWidth()
                             )
                             TextButton(
                                 onClick = viewModel::cancelDownload,
