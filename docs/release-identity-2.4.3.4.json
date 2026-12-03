@@ -1,0 +1,126 @@
+{
+  "source": "3bef6ffe6d683bc84bd6a60be85a58f43a02bafe",
+  "gitlinks": [
+    "160000 commit e23aca42e775ea9c31dc4e37a3472927caa3b9cf\tAndroidLibXrayLite",
+    "160000 commit 75dbc1e9ace6c70d3d1b94df7c283efe1de7effc\thev-socks5-tunnel"
+  ],
+  "module_sha256": {
+    "go.mod": "dbd18fcce6873348f15b367304a7d894ba85ab881eb03b520afafe1f66bd2393",
+    "go.sum": "c09afe38936f86261075d39664d4967bd635d8fbc745dd5d05965cfc806c118a"
+  },
+  "pins": {
+    "github.com/xtls/xray-core": "github.com/Tozward/Xray-core-socks-uds v0.0.0-20261203050800-4a6f6da0de5d",
+    "github.com/sagernet/sing-tun": "github.com/Tozward/sing-tun v0.9.7-0.20261203043050-39c0a58971f8"
+  },
+  "build_run": "https://github.com/Tozward/v2rayNG-n/actions/runs/47051603012",
+  "certificate_sha256": "ae5f905cdcc0aa4219fc54e1cafdf36ab45d9e4103d9d366f75b9ecf8ecb56b0",
+  "apks": [
+    {
+      "name": "v2rayNG_2.4.3.4-fdroid_arm64-v8a.apk",
+      "bytes": 34473924,
+      "sha256": "531f00874c51ab411856331ab1101d780a0f21a9fe8586705c340fb757e602f9",
+      "package": "package: name='com.v2ray.ang.fdroid' versionCode='5077601' versionName='2.4.3.4' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'",
+      "native": {
+        "lib/arm64-v8a/libgojni.so": "ffeac8e4a2eaab1f4deca3d03656c0de8514e19c0ef511b9756f80f8d08670af"
+      }
+    },
+    {
+      "name": "v2rayNG_2.4.3.4-fdroid_armeabi-v7a.apk",
+      "bytes": 35020022,
+      "sha256": "6633772a511de91d0d7cbb0ab0b178643f12a5842bc583bd9220f64b72545b1e",
+      "package": "package: name='com.v2ray.ang.fdroid' versionCode='5077602' versionName='2.4.3.4' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'",
+      "native": {
+        "lib/armeabi-v7a/libgojni.so": "7004230cf4255eb7e35b16185f2f962684846906d849480dc699422987391774"
+      }
+    },
+    {
+      "name": "v2rayNG_2.4.3.4-fdroid_universal.apk",
+      "bytes": 76895065,
+      "sha256": "536ec2bbfa0776319afef39a32d237d6c8452c25d26c9721980c511145b77ccc",
+      "package": "package: name='com.v2ray.ang.fdroid' versionCode='5077600' versionName='2.4.3.4' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'",
+      "native": {
+        "lib/arm64-v8a/libgojni.so": "ffeac8e4a2eaab1f4deca3d03656c0de8514e19c0ef511b9756f80f8d08670af",
+        "lib/armeabi-v7a/libgojni.so": "7004230cf4255eb7e35b16185f2f962684846906d849480dc699422987391774",
+        "lib/x86/libgojni.so": "bec3af3f466445c55918029ab50be3ac85962edb5627253f502d33c87be8069c",
+        "lib/x86_64/libgojni.so": "c69b425448c157d60d7be628cce6bbae0cd2d140ff3126f16b352c68d2c480c9"
+      }
+    },
+    {
+      "name": "v2rayNG_2.4.3.4-fdroid_x86.apk",
+      "bytes": 36142154,
+      "sha256": "99666ff9e3694b79ee44561a369ef5a20bcb8fd72b02121d56cb2d6a8cef4488",
+      "package": "package: name='com.v2ray.ang.fdroid' versionCode='5077604' versionName='2.4.3.4' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'",
+      "native": {
+        "lib/x86/libgojni.so": "bec3af3f466445c55918029ab50be3ac85962edb5627253f502d33c87be8069c"
+      }
+    },
+    {
+      "name": "v2rayNG_2.4.3.4-fdroid_x86_64.apk",
+      "bytes": 35583287,
+      "sha256": "afaecac50326a4a22dfa4caf6dc7e661896b8b03dbd8d0f9bf0a5c0301abd6e1",
+      "package": "package: name='com.v2ray.ang.fdroid' versionCode='5077603' versionName='2.4.3.4' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'",
+      "native": {
+        "lib/x86_64/libgojni.so": "c69b425448c157d60d7be628cce6bbae0cd2d140ff3126f16b352c68d2c480c9"
+      }
+    },
+    {
+      "name": "v2rayNG_2.4.3.4_arm64-v8a.apk",
+      "bytes": 34473896,
+      "sha256": "099a5d6c6a876586f27a4fc31cf10eefe33c94887bf4957ce84cf11fdea760d1",
+      "package": "package: name='com.v2ray.ang' versionCode='4000776' versionName='2.4.3.4' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'",
+      "native": {
+        "lib/arm64-v8a/libgojni.so": "ffeac8e4a2eaab1f4deca3d03656c0de8514e19c0ef511b9756f80f8d08670af"
+      }
+    },
+    {
+      "name": "v2rayNG_2.4.3.4_armeabi-v7a.apk",
+      "bytes": 35019994,
+      "sha256": "9a1b0e1879ab8b99b51954f7a00a2dc8704f511aa0343f59e78826d08197372c",
+      "package": "package: name='com.v2ray.ang' versionCode='4000776' versionName='2.4.3.4' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'",
+      "native": {
+        "lib/armeabi-v7a/libgojni.so": "7004230cf4255eb7e35b16185f2f962684846906d849480dc699422987391774"
+      }
+    },
+    {
+      "name": "v2rayNG_2.4.3.4_universal.apk",
+      "bytes": 76895033,
+      "sha256": "5e839d0dce5913049d9d0eee10dcf28c8761568dfa452ddaff785aa27aefc6c1",
+      "package": "package: name='com.v2ray.ang' versionCode='4000776' versionName='2.4.3.4' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'",
+      "native": {
+        "lib/arm64-v8a/libgojni.so": "ffeac8e4a2eaab1f4deca3d03656c0de8514e19c0ef511b9756f80f8d08670af",
+        "lib/armeabi-v7a/libgojni.so": "7004230cf4255eb7e35b16185f2f962684846906d849480dc699422987391774",
+        "lib/x86/libgojni.so": "bec3af3f466445c55918029ab50be3ac85962edb5627253f502d33c87be8069c",
+        "lib/x86_64/libgojni.so": "c69b425448c157d60d7be628cce6bbae0cd2d140ff3126f16b352c68d2c480c9"
+      }
+    },
+    {
+      "name": "v2rayNG_2.4.3.4_x86.apk",
+      "bytes": 36142126,
+      "sha256": "9d64f42f96dd6dd6489900012855a7c7fc004509aff10672df465a3da51ff93d",
+      "package": "package: name='com.v2ray.ang' versionCode='4000776' versionName='2.4.3.4' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'",
+      "native": {
+        "lib/x86/libgojni.so": "bec3af3f466445c55918029ab50be3ac85962edb5627253f502d33c87be8069c"
+      }
+    },
+    {
+      "name": "v2rayNG_2.4.3.4_x86_64.apk",
+      "bytes": 35583255,
+      "sha256": "9dce88e1f8e4dfdfe97f32f9b8d339239e05ca59ac6ac1f6cefcd887677242bc",
+      "package": "package: name='com.v2ray.ang' versionCode='4000776' versionName='2.4.3.4' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'",
+      "native": {
+        "lib/x86_64/libgojni.so": "c69b425448c157d60d7be628cce6bbae0cd2d140ff3126f16b352c68d2c480c9"
+      }
+    }
+  ],
+  "source_commits": {
+    "v2rayNG-n": "3bef6ffe6d683bc84bd6a60be85a58f43a02bafe",
+    "Xray-core-socks-uds": "4a6f6da0de5da56e33f71adf56c730b3e7c0f814",
+    "sing-tun": "39c0a58971f8603f057942568effcd992f8023da"
+  },
+  "libgojni_sha256": {
+    "arm64-v8a": "ffeac8e4a2eaab1f4deca3d03656c0de8514e19c0ef511b9756f80f8d08670af",
+    "armeabi-v7a": "7004230cf4255eb7e35b16185f2f962684846906d849480dc699422987391774",
+    "x86": "bec3af3f466445c55918029ab50be3ac85962edb5627253f502d33c87be8069c",
+    "x86_64": "c69b425448c157d60d7be628cce6bbae0cd2d140ff3126f16b352c68d2c480c9"
+  }
+}
