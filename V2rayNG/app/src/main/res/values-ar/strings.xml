@@ -248,7 +248,7 @@
 
     <string name="title_pref_vpn_interface_address">عنوان واجهة VPN</string>
 
-    <string name="title_pref_vpn_mtu">قيمة MTU لشبكة VPN (الافتراضي 1500)</string>
+    <string name="title_pref_vpn_mtu">قيمة MTU لشبكة VPN (الافتراضي 9000)</string>
 
 
     <string name="title_pref_domestic_dns">DNS المباشر (اختياري)</string>

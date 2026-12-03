@@ -248,7 +248,7 @@
 
     <string name="title_pref_vpn_interface_address">VPN 介面位址</string>
 
-    <string name="title_pref_vpn_mtu">VPN MTU (預設 1500)</string>
+    <string name="title_pref_vpn_mtu">VPN MTU (預設 9000)</string>
 
 
     <string name="title_pref_domestic_dns">直接連線 DNS（可選）</string>

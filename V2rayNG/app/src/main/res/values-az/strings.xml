@@ -246,7 +246,7 @@
 
     <string name="title_pref_vpn_interface_address">VPN İnterfeys Ünvanı</string>
 
-    <string name="title_pref_vpn_mtu">VPN MTU (standart 1500)</string>
+    <string name="title_pref_vpn_mtu">VPN MTU (standart 9000)</string>
 
 
     <string name="title_pref_domestic_dns">Birbaşa DNS (istəyə bağlı)</string>

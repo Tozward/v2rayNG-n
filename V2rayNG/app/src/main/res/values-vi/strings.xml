@@ -248,7 +248,7 @@
 
     <string name="title_pref_vpn_interface_address">Địa chỉ giao diện VPN</string>
 
-    <string name="title_pref_vpn_mtu">VPN MTU (mặc định 1500)</string>
+    <string name="title_pref_vpn_mtu">VPN MTU (mặc định 9000)</string>
 
 
     <string name="title_pref_domestic_dns">DNS cho kết nối trực tiếp (không bắt buộc)</string>

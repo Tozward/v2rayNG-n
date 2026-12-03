@@ -248,7 +248,7 @@
 
     <string name="title_pref_vpn_interface_address">آدرس واسط VPN</string>
 
-    <string name="title_pref_vpn_mtu">VPN MTU (پیش‌فرض 1500)</string>
+    <string name="title_pref_vpn_mtu">VPN MTU (پیش‌فرض 9000)</string>
 
 
     <string name="title_pref_domestic_dns">DNS مستقیم (اختیاری)</string>

@@ -93,9 +93,11 @@ Android VpnService fd -> Xray sing-tun inbound -> sing-tun NewGo
 `CoreConfigManager` uses the existing `tun` routing tag with portless protocol
 `sing-tun`. Its generated settings contain `name`, `mtu`, `userLevel`, `address`
 and `tcpLocalJumbo`. Addresses are the Android client IPv4 `/30` prefix and, when
-enabled, IPv6 `/126` prefix. `tcpLocalJumbo` is enabled for these local VPN replies;
-the SOCKS-backed Sing controller enables the same stack option. The GUI MTU still
-controls the VPN interface and negotiated MSS. Eligible plain Linux/Android TUN
+enabled, IPv6 `/126` prefix. `tcpLocalJumbo` remains enabled for these local VPN
+replies. The VPN MTU defaults to 9000 when no preference is stored. Existing
+saved MTUs are kept, and the VPN settings still accept 1500 or another custom
+value. An explicit TUN inbound in a complete custom JSON configuration keeps
+its own settings. The GUI MTU controls the VPN interface and negotiated MSS. Eligible plain Linux/Android TUN
 queues may coalesce local TCP payloads up to 61,440 bytes, with normal checksums
 and no virtio/GSO metadata. Loss, retransmission, validated packet-too-big or a
 rejected oversized write disables aggregation for that flow. Other addresses,

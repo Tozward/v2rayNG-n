@@ -248,7 +248,7 @@
 
     <string name="title_pref_vpn_interface_address">VPN ইন্টারফেসের ঠিকানা</string>
 
-    <string name="title_pref_vpn_mtu">VPN MTU (ডিফল্ট 1500)</string>
+    <string name="title_pref_vpn_mtu">VPN MTU (ডিফল্ট 9000)</string>
 
 
     <string name="title_pref_domestic_dns">সরাসরি DNS (ঐচ্ছিক)</string>

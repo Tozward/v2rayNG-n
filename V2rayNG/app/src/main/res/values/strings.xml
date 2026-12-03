@@ -248,7 +248,7 @@
 
     <string name="title_pref_vpn_interface_address">VPN Interface Address</string>
 
-    <string name="title_pref_vpn_mtu">VPN MTU (default 1500)</string>
+    <string name="title_pref_vpn_mtu">VPN MTU (default 9000)</string>
 
 
     <string name="title_pref_domestic_dns">Direct DNS (optional)</string>

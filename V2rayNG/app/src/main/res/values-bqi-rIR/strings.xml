@@ -248,7 +248,7 @@
 
     <string name="title_pref_vpn_interface_address">نشۊوی رابت VPN</string>
 
-    <string name="title_pref_vpn_mtu">VPN MTU (پؽش فرز 1500)</string>
+    <string name="title_pref_vpn_mtu">VPN MTU (پؽش فرز 9000)</string>
 
 
     <string name="title_pref_domestic_dns">DNS موستقیم (اختیاری)</string>

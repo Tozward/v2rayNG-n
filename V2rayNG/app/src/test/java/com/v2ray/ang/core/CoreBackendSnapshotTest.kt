@@ -15,6 +15,7 @@ import com.v2ray.ang.enums.CoreResolvedType
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.TunBackend
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.JsonUtil
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -138,6 +139,16 @@ class CoreBackendSnapshotTest {
         }
     }
 
+    @Test
+    fun vpnMtuUsesDefaultOnlyWhenUnset() {
+        Fixture().use { fixture ->
+            assertEquals(9000, fixture.readVpnMtu(null))
+            assertEquals(9000, fixture.readVpnMtu(""))
+            assertEquals(1500, fixture.readVpnMtu("1500"))
+            assertEquals(1380, fixture.readVpnMtu("1380"))
+        }
+    }
+
     private class Fixture : AutoCloseable {
         // Gradle's app test task uses the app project directory as its working directory.
         private val assetsDirectory = File("src/main/assets").also { check(it.isDirectory) }
@@ -204,6 +215,12 @@ class CoreBackendSnapshotTest {
             return CoreConfigContext(context, "snapshot", isCustom = custom, resolvedOutbounds = listOf(
                 CoreConfigContext.ResolvedOutbound(AppConfig.TAG_PROXY, ProfileEntry("snapshot", profile), listOf(ProfileEntry("snapshot", profile)), CoreResolvedType.NORMAL)
             ))
+        }
+
+        fun readVpnMtu(stored: String?): Int {
+            val storage = checkNotNull(settings)
+            whenever(storage.decodeString(AppConfig.PREF_VPN_MTU)).thenReturn(stored)
+            return SettingsManager.getVpnMtu()
         }
 
         fun assertSingleSnapshot() {
