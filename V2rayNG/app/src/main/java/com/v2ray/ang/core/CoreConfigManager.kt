@@ -24,6 +24,7 @@ import com.v2ray.ang.enums.NetworkType
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
+import com.v2ray.ang.handler.SettingsManager.DnsServerAddress
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
@@ -68,8 +69,12 @@ object CoreConfigManager {
             return ConfigResult(
                 status = false,
                 guid = guid,
-                errorMessage = if (e is CoreTunConfigException) context.getString(e.messageRes)
-                    else "Failed to get V2ray config: ${e.message ?: e.javaClass.simpleName}"
+                errorMessage = when (e) {
+                    is CoreTunConfigException -> context.getString(e.messageRes)
+                    is SettingsManager.InvalidDnsPreference ->
+                        context.getString(R.string.error_dns_server, context.getString(e.title))
+                    else -> "Failed to get V2ray config: ${e.message ?: e.javaClass.simpleName}"
+                }
             )
         }
     }
@@ -93,8 +98,12 @@ object CoreConfigManager {
             return ConfigResult(
                 status = false,
                 guid = guid,
-                errorMessage = if (e is CoreTunConfigException) context.getString(e.messageRes)
-                    else "Failed to get V2ray config: ${e.message ?: e.javaClass.simpleName}"
+                errorMessage = when (e) {
+                    is CoreTunConfigException -> context.getString(e.messageRes)
+                    is SettingsManager.InvalidDnsPreference ->
+                        context.getString(R.string.error_dns_server, context.getString(e.title))
+                    else -> "Failed to get V2ray config: ${e.message ?: e.javaClass.simpleName}"
+                }
             )
         }
     }
@@ -1097,7 +1106,10 @@ object CoreConfigManager {
             validateRegion = validateRegion
         )
 
-        remoteDns.forEach { servers.add(it) }
+        remoteDns.forEach {
+            servers.add(if (it.port == null) it.address
+                else V2rayConfig.DnsBean.ServersBean(address = it.address, port = it.port))
+        }
 
         v2rayConfig.dns = V2rayConfig.DnsBean(
             servers = servers,
@@ -1118,23 +1130,22 @@ object CoreConfigManager {
         )
 
         val dnsProxyBalancerTag = policyGroupBalancerTags[AppConfig.TAG_PROXY]
-        if (dnsProxyBalancerTag != null) {
-            v2rayConfig.routing.rules.add(
-                V2rayConfig.RoutingBean.RulesBean(
-                    balancerTag = dnsProxyBalancerTag,
-                    inboundTag = arrayListOf(AppConfig.TAG_DNS),
-                    domain = null
-                )
-            )
-        } else {
-            v2rayConfig.routing.rules.add(
-                V2rayConfig.RoutingBean.RulesBean(
-                    outboundTag = AppConfig.TAG_PROXY,
-                    inboundTag = arrayListOf(AppConfig.TAG_DNS),
-                    domain = null
-                )
-            )
+        val dnsProxyOutboundTag = AppConfig.TAG_PROXY.takeIf { dnsProxyBalancerTag == null }
+        // A remote resolver on loopback belongs to the proxy server. Keep this
+        // exception narrower than the following user rules for ordinary traffic.
+        val loopbackRules = remoteDns.mapNotNull(DnsServerAddress::remoteLoopbackRule).distinct()
+        loopbackRules.forEach {
+            it.outboundTag = dnsProxyOutboundTag
+            it.balancerTag = dnsProxyBalancerTag
         }
+        v2rayConfig.routing.rules.addAll(0, loopbackRules)
+        v2rayConfig.routing.rules.add(
+            V2rayConfig.RoutingBean.RulesBean(
+                outboundTag = dnsProxyOutboundTag,
+                balancerTag = dnsProxyBalancerTag,
+                inboundTag = listOf(AppConfig.TAG_DNS)
+            )
+        )
     }
 
     private fun buildDnsHostsFromRoutingRules(configContext: CoreConfigContext): MutableMap<String, Any> {
@@ -1185,8 +1196,8 @@ object CoreConfigManager {
     private fun buildDnsValidateRegionFromRoutingRules(
         configContext: CoreConfigContext,
         servers: ArrayList<Any>,
-        remoteDns: List<String>,
-        domesticDns: List<String>,
+        remoteDns: List<DnsServerAddress>,
+        domesticDns: List<DnsServerAddress>,
         validateRegion: Boolean,
     ) {
         if (!validateRegion
@@ -1212,7 +1223,8 @@ object CoreConfigManager {
         domesticDns.forEach { address ->
             servers.add(
                 V2rayConfig.DnsBean.ServersBean(
-                    address = address,
+                    address = address.address,
+                    port = address.port,
                     domains = regionDomains,
                     expectIPs = geoipRegion,
                     skipFallback = true,
@@ -1223,7 +1235,8 @@ object CoreConfigManager {
         remoteDns.forEach { address ->
             servers.add(
                 V2rayConfig.DnsBean.ServersBean(
-                    address = address,
+                    address = address.address,
+                    port = address.port,
                     domains = regionDomains,
                     skipFallback = true,
                 )
@@ -1234,8 +1247,8 @@ object CoreConfigManager {
     private fun buildDnsFromRoutingRules(
         configContext: CoreConfigContext,
         servers: ArrayList<Any>,
-        remoteDns: List<String>,
-        domesticDns: List<String>,
+        remoteDns: List<DnsServerAddress>,
+        domesticDns: List<DnsServerAddress>,
         excludeRegionDomains: Boolean,
     ) {
         val regionFilter = if (excludeRegionDomains) buildRegionFilter(configContext) else { _: String -> false }
@@ -1248,7 +1261,8 @@ object CoreConfigManager {
                     domesticDns.forEachIndexed { dnsIndex, address ->
                         servers.add(
                             V2rayConfig.DnsBean.ServersBean(
-                                address = address,
+                                address = address.address,
+                                port = address.port,
                                 domains = domains,
                                 skipFallback = true,
                                 finalQuery = if (dnsIndex == domesticDns.lastIndex) true else null,
@@ -1263,7 +1277,8 @@ object CoreConfigManager {
                     remoteDns.forEachIndexed { index, address ->
                         servers.add(
                             V2rayConfig.DnsBean.ServersBean(
-                                address = address,
+                                address = address.address,
+                                port = address.port,
                                 domains = rule.domain,
                                 finalQuery = if (index == remoteDns.lastIndex) true else null
                             )

@@ -221,19 +221,6 @@ object Utils {
     }
 
     /**
-     * Check if a string is a CoreDNS address.
-     *
-     * @param s The string to check.
-     * @return True if the string is a CoreDNS address, false otherwise.
-     */
-    fun isCoreDNSAddress(s: String): Boolean {
-        return s.startsWith("https") ||
-                s.startsWith("tcp") ||
-                s.startsWith("quic") ||
-                s == "localhost"
-    }
-
-    /**
      * Check if a string is a valid URL.
      *
      * @param value The string to check.

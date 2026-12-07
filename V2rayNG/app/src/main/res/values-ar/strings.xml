@@ -240,7 +240,8 @@
     <string name="title_pref_prefer_ipv6">تفضيل IPv6</string>
     <string name="summary_pref_prefer_ipv6">تفضيل عناوين IPv6 عند حل أسماء النطاقات</string>
 
-    <string name="title_pref_remote_dns">DNS البعيد (UDP/TCP/HTTPS/QUIC، اختياري)</string>
+    <string name="error_dns_server">يحتوي %1$s على عنوان DNS غير صالح. استخدم عنوان IP أو udp://IP[:المنفذ] أو tcp:// أو https://. استخدم quic:// مع DNS المباشر فقط.</string>
+    <string name="title_pref_remote_dns">DNS البعيد (UDP/TCP/HTTPS، اختياري)</string>
     <string name="summary_pref_remote_dns" translatable="false">DNS</string>
 
     <string name="title_pref_vpn_dns">VPN DNS (IPv4/IPv6 فقط)</string>

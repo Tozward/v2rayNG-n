@@ -240,7 +240,8 @@
     <string name="title_pref_prefer_ipv6">IPv6 অগ্রাধিকার দিন</string>
     <string name="summary_pref_prefer_ipv6">ডোমেইন নাম রেজোলিউশনে IPv6 ঠিকানাকে অগ্রাধিকার দিন</string>
 
-    <string name="title_pref_remote_dns">রিমোট DNS (UDP/TCP/HTTPS/QUIC, ঐচ্ছিক)</string>
+    <string name="error_dns_server">%1$s-এ একটি অবৈধ DNS ঠিকানা আছে। IP ঠিকানা, udp://IP[:পোর্ট], tcp:// বা https:// ব্যবহার করুন। quic:// শুধু সরাসরি DNS-এর জন্য।</string>
+    <string name="title_pref_remote_dns">রিমোট DNS (UDP/TCP/HTTPS, ঐচ্ছিক)</string>
     <string name="summary_pref_remote_dns" translatable="false">DNS</string>
 
     <string name="title_pref_vpn_dns">VPN DNS (শুধুমাত্র IPv4/IPv6)</string>

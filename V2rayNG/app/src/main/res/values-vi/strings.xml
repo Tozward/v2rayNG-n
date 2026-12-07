@@ -240,7 +240,8 @@
     <string name="title_pref_prefer_ipv6">Ưu tiên IPv6</string>
     <string name="summary_pref_prefer_ipv6">Ưu tiên địa chỉ IPv6 khi phân giải tên miền</string>
 
-    <string name="title_pref_remote_dns">DNS từ xa (UDP/TCP/HTTPS/QUIC) (không bắt buộc)</string>
+    <string name="error_dns_server">%1$s có địa chỉ DNS không hợp lệ. Hãy dùng địa chỉ IP, udp://IP[:cổng], tcp:// hoặc https://. Chỉ dùng quic:// trong DNS trực tiếp.</string>
+    <string name="title_pref_remote_dns">DNS từ xa (UDP/TCP/HTTPS) (không bắt buộc)</string>
     <string name="summary_pref_remote_dns" translatable="false">DNS</string>
 
     <string name="title_pref_vpn_dns">VPN DNS (chỉ IPv4/IPv6)</string>

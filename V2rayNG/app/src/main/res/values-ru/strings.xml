@@ -240,7 +240,8 @@
     <string name="title_pref_prefer_ipv6">Предпочитать IPv6</string>
     <string name="summary_pref_prefer_ipv6">Предпочитать IPv6-адреса при определении доменных имён</string>
 
-    <string name="title_pref_remote_dns">Удалённый сервер DNS (UDP/TCP/HTTPS/QUIC) (необязательно)</string>
+    <string name="error_dns_server">Недопустимый адрес в поле «%1$s». Используйте IP-адрес, udp://IP[:порт], tcp:// или https://. Схема quic:// доступна для прямого DNS.</string>
+    <string name="title_pref_remote_dns">Удалённый сервер DNS (UDP/TCP/HTTPS) (необязательно)</string>
     <string name="summary_pref_remote_dns" translatable="false">DNS</string>
 
     <string name="title_pref_vpn_dns">VPN DNS (только IPv4/IPv6)</string>

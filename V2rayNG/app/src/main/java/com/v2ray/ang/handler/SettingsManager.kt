@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.AssetManager
 import android.os.Build
 import android.text.TextUtils
+import androidx.annotation.StringRes
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.ANG_PACKAGE
 import com.v2ray.ang.AppConfig.DEFAULT_SUBSCRIPTION_ID
@@ -11,6 +12,7 @@ import com.v2ray.ang.AppConfig.GEOIP_PRIVATE
 import com.v2ray.ang.AppConfig.GEOSITE_PRIVATE
 import com.v2ray.ang.AppConfig.TAG_DIRECT
 import com.v2ray.ang.AppConfig.VPN
+import com.v2ray.ang.R
 import com.v2ray.ang.dto.V2rayConfig
 import com.v2ray.ang.dto.entities.ProfileEntry
 import com.v2ray.ang.dto.entities.RulesetItem
@@ -32,6 +34,9 @@ import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import java.io.File
 import java.io.FileOutputStream
+import java.net.InetAddress
+import java.net.URI
+import java.net.URISyntaxException
 import kotlin.random.Random
 
 object SettingsManager {
@@ -329,33 +334,82 @@ object SettingsManager {
         }
     }
 
-    /**
-     * Get domestic DNS servers from preference.
-     * @return A list of domestic DNS servers.
-     */
-    fun getDomesticDnsServers(): List<String> {
-        val domesticDns =
-            MmkvManager.decodeSettingsString(AppConfig.PREF_DOMESTIC_DNS) ?: AppConfig.DNS_DIRECT
-        val ret = parseDnsServers(domesticDns) { Utils.isPureIpAddress(it) || Utils.isCoreDNSAddress(it) }
-        if (ret.isEmpty()) {
-            return listOf(AppConfig.DNS_DIRECT)
+    internal class InvalidDnsPreference(@StringRes val title: Int) :
+        IllegalArgumentException("Invalid DNS server preference")
+
+    internal data class DnsServerAddress(val address: String, val port: Int? = null) {
+        // Only dispatcher-backed transports can be redirected to the selected outbound.
+        fun remoteLoopbackRule(): V2rayConfig.RoutingBean.RulesBean? {
+            val tcp = address.takeIf { it.startsWith("tcp://") }?.let(::URI)
+            val host = tcp?.host?.removeSurrounding("[", "]") ?: address
+            if (!isLoopbackIp(host)) return null
+            return V2rayConfig.RoutingBean.RulesBean(
+                inboundTag = listOf(AppConfig.TAG_DNS),
+                ip = listOf(if (':' in host) "$host/128" else "$host/32"),
+                network = if (tcp != null) "tcp" else "udp",
+                port = (tcp?.port?.takeIf { it > 0 } ?: port ?: 53).toString()
+            )
         }
-        return ret
     }
 
-    /**
-     * Get remote DNS servers from preference.
-     * @return A list of remote DNS servers.
-     */
-    fun getRemoteDnsServers(): List<String> {
-        val remoteDns =
-            MmkvManager.decodeSettingsString(AppConfig.PREF_REMOTE_DNS) ?: AppConfig.DNS_PROXY
-        val ret = parseDnsServers(remoteDns) { Utils.isPureIpAddress(it) || Utils.isCoreDNSAddress(it) }
-        if (ret.isEmpty()) {
-            return listOf(AppConfig.DNS_PROXY)
+    internal fun getDomesticDnsServers(): List<DnsServerAddress> = parseCoreDnsServers(
+        MmkvManager.decodeSettingsString(AppConfig.PREF_DOMESTIC_DNS), domestic = true
+    )
+
+    internal fun getRemoteDnsServers(): List<DnsServerAddress> = parseCoreDnsServers(
+        MmkvManager.decodeSettingsString(AppConfig.PREF_REMOTE_DNS), domestic = false
+    )
+
+    internal fun parseCoreDnsServers(raw: String?, domestic: Boolean): List<DnsServerAddress> {
+        if (raw.isNullOrBlank()) {
+            return listOf(DnsServerAddress(if (domestic) AppConfig.DNS_DIRECT else AppConfig.DNS_PROXY))
         }
-        return ret
+        val servers = parseDnsServers(raw) { true }
+        val title = if (domestic) R.string.title_pref_domestic_dns else R.string.title_pref_remote_dns
+        if (servers.isEmpty()) throw InvalidDnsPreference(title)
+        return servers.map { parseCoreDnsServer(it, domestic) ?: throw InvalidDnsPreference(title) }
     }
+
+    private fun parseCoreDnsServer(value: String, domestic: Boolean): DnsServerAddress? {
+        val ip = value.removeSurrounding("[", "]")
+        if (isDnsIp(ip)) return DnsServerAddress(ip)
+        if (value.equals("localhost", ignoreCase = true)) return DnsServerAddress("localhost")
+
+        val uri = try {
+            URI(value)
+        } catch (_: URISyntaxException) {
+            return null
+        }
+        val host = uri.host?.removeSurrounding("[", "]") ?: return null
+        if (uri.rawUserInfo != null || uri.rawFragment != null ||
+            uri.port != -1 && uri.port !in 1..65535 || uri.rawAuthority.endsWith(':')) return null
+
+        val scheme = uri.scheme?.lowercase() ?: return null
+        val localDoq = scheme == "quic" && domestic
+        if (scheme in listOf("udp", "tcp", "tcp+local", "quic+local") || localDoq) {
+            if (uri.rawPath.isNotEmpty() || uri.rawQuery != null) return null
+        }
+        return when (scheme) {
+            "udp" -> if (isDnsIp(host)) DnsServerAddress(host, uri.port.takeIf { it > 0 && it != 53 }) else null
+            "quic" -> if (localDoq) DnsServerAddress("quic+local" + value.substring(value.indexOf(':'))) else null
+            "tcp", "tcp+local", "quic+local", "https", "https+local", "h2c", "h2c+local" ->
+                DnsServerAddress(scheme + value.substring(value.indexOf(':')))
+            else -> null
+        }
+    }
+
+    private fun isDnsIp(host: String): Boolean = '[' !in host && ']' !in host && Utils.isPureIpAddress(host)
+
+    private fun isLoopbackIp(host: String): Boolean =
+        isDnsIp(host) && (host.startsWith("127.") ||
+            ':' in host && runCatching { InetAddress.getByName(host).isLoopbackAddress }.getOrDefault(false))
+
+    // Root-mode DNAT needs a plain routable host address on port 53. DNS URI endpoints
+    // and loopback addresses belong to the core configuration, not the kernel DNAT target.
+    internal fun getRemoteDnsDnatAddress(ipv6: Boolean): String? =
+        parseDnsServers(MmkvManager.decodeSettingsString(AppConfig.PREF_REMOTE_DNS).orEmpty()) {
+            isDnsIp(it) && it.contains(':') == ipv6 && !isLoopbackIp(it)
+        }.firstOrNull()
 
     /**
      * Get VPN DNS servers from preference.

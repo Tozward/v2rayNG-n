@@ -240,7 +240,8 @@
     <string name="title_pref_prefer_ipv6">ترجیح دادن IPv6</string>
     <string name="summary_pref_prefer_ipv6">هنگام بازیابی نام دامنه، آدرس‌های IPv6 را ترجیح دهید</string>
 
-    <string name="title_pref_remote_dns">DNS راه دور (UDP/TCP/HTTPS/QUIC، اختیاری)</string>
+    <string name="error_dns_server">‏%1$s دارای نشانی DNS نامعتبر است. از IP، udp://IP[:درگاه]، tcp:// یا https:// استفاده کنید. quic:// فقط برای DNS مستقیم است.</string>
+    <string name="title_pref_remote_dns">DNS راه دور (UDP/TCP/HTTPS، اختیاری)</string>
     <string name="summary_pref_remote_dns" translatable="false">DNS</string>
 
     <string name="title_pref_vpn_dns">VPN DNS (فقط IPv4/IPv6)</string>

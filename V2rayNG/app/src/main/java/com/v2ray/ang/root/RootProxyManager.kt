@@ -11,7 +11,6 @@ import com.v2ray.ang.root.RootProxyManager.TUN
 import com.v2ray.ang.root.RootProxyManager.teardown
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.PackageUidResolver
-import com.v2ray.ang.util.Utils
 import java.io.File
 
 /**
@@ -347,8 +346,7 @@ object RootProxyManager {
         val v6 = cmd == "ip6tables"
         // DNAT needs a target of the same family. There is no v6 fallback, so without a v6
         // remote DNS the v6 chain is skipped.
-        val dns = SettingsManager.getRemoteDnsServers()
-            .firstOrNull { Utils.isPureIpAddress(it) && it.contains(":") == v6 }
+        val dns = SettingsManager.getRemoteDnsDnatAddress(ipv6 = v6)
             ?: if (v6) return "" else AppConfig.ROOT_LAN_DNS
         val lanCidrs = if (v6) bypassCidrsV6 else bypassCidrs
         return buildString {
@@ -431,8 +429,7 @@ object RootProxyManager {
         // Use the app's configured remote DNS (first plain IPv4) as the DNAT target for
         // tethered clients; fall back to the default when it's a DoH/DoT/IPv6 value that
         // can't be a DNAT target.
-        val dns = SettingsManager.getRemoteDnsServers()
-            .firstOrNull { Utils.isPureIpAddress(it) && !it.contains(":") }
+        val dns = SettingsManager.getRemoteDnsDnatAddress(ipv6 = false)
             ?: AppConfig.ROOT_LAN_DNS
         val lanCidrs = listOf("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
         return buildString {

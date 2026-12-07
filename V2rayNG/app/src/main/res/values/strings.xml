@@ -240,7 +240,8 @@
     <string name="title_pref_prefer_ipv6">Prefer IPv6</string>
     <string name="summary_pref_prefer_ipv6">Prefer IPv6 addresses when resolving domain names</string>
 
-    <string name="title_pref_remote_dns">Remote DNS (UDP/TCP/HTTPS/QUIC, optional)</string>
+    <string name="error_dns_server">%1$s contains an invalid DNS address. Use a literal IP, udp://IP[:port], tcp:// or https://. Use quic:// only in Direct DNS, where it connects directly.</string>
+    <string name="title_pref_remote_dns">Remote DNS (UDP/TCP/HTTPS, optional)</string>
     <string name="summary_pref_remote_dns" translatable="false">DNS</string>
 
     <string name="title_pref_vpn_dns">VPN DNS (IPv4/IPv6 only)</string>

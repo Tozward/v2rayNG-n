@@ -140,6 +140,48 @@ class CoreBackendSnapshotTest {
     }
 
     @Test
+    fun remoteLoopbackDnsOverridesPrivateRulesWithoutInterceptingOtherTraffic() {
+        Fixture().use { fixture ->
+            fixture.initialBackend = TunBackend.SING_NATIVE
+            fixture.dnsPreferences("udp://127.0.0.1:5353", "quic://dns.example:8853")
+            val context = fixture.context().copy(routingDomainRules = listOf(
+                CoreConfigContext.RoutingDomainRule(listOf("domain:direct.example"), AppConfig.TAG_DIRECT)
+            ))
+            val config = JsonParser.parseString(CoreConfigManager.buildConfigResult(context).content).asJsonObject
+            val dns = config.getAsJsonObject("dns")
+            val endpoints = dns.getAsJsonArray("servers").map { it.asJsonObject }
+            assertTrue(endpoints.any {
+                it["address"].asString == "127.0.0.1" && it["port"].asInt == 5353
+            })
+            assertTrue(endpoints.any {
+                it["address"].asString == "quic+local://dns.example:8853" &&
+                    it["tag"].asString == AppConfig.TAG_DOMESTIC_DNS
+            })
+            val rules = config.getAsJsonObject("routing").getAsJsonArray("rules").map { it.asJsonObject }
+            val loopback = rules.single { it["ip"]?.toString() == """["127.0.0.1/32"]""" }
+            assertEquals(AppConfig.TAG_PROXY, loopback["outboundTag"].asString)
+            assertEquals("5353", loopback["port"].asString)
+            assertEquals("udp", loopback["network"].asString)
+            assertEquals(listOf(AppConfig.TAG_DNS), loopback.getAsJsonArray("inboundTag").map { it.asString })
+            val privateRule = rules.single { it["ip"]?.toString() == """["127.0.0.0/8"]""" }
+            assertTrue(rules.indexOf(loopback) < rules.indexOf(privateRule))
+            assertEquals(AppConfig.TAG_DIRECT, privateRule["outboundTag"].asString)
+            fixture.assertSingleSnapshot()
+        }
+    }
+
+    @Test
+    fun completeCustomProfileIgnoresInvalidGlobalDnsPreferences() {
+        Fixture().use { fixture ->
+            fixture.dnsPreferences("quic://dns.example", "udp://invalid.example")
+            fixture.raw = """{"inbounds":[{"protocol":"sing-tun"}],"dns":{"servers":["127.0.0.1"]}}"""
+            val result = CoreConfigManager.buildConfigResult(fixture.context(custom = true))
+            assertTrue(result.status)
+            assertEquals(JsonParser.parseString(fixture.raw), JsonParser.parseString(result.content))
+        }
+    }
+
+    @Test
     fun vpnMtuUsesDefaultOnlyWhenUnset() {
         Fixture().use { fixture ->
             assertEquals(9000, fixture.readVpnMtu(null))
@@ -215,6 +257,14 @@ class CoreBackendSnapshotTest {
             return CoreConfigContext(context, "snapshot", isCustom = custom, resolvedOutbounds = listOf(
                 CoreConfigContext.ResolvedOutbound(AppConfig.TAG_PROXY, ProfileEntry("snapshot", profile), listOf(ProfileEntry("snapshot", profile)), CoreResolvedType.NORMAL)
             ))
+        }
+
+        fun dnsPreferences(remote: String, domestic: String) {
+            val storage = checkNotNull(settings)
+            whenever(storage.decodeString(AppConfig.PREF_REMOTE_DNS)).thenReturn(remote)
+            whenever(storage.decodeString(AppConfig.PREF_DOMESTIC_DNS)).thenReturn(domestic)
+            whenever(storage.decodeString(AppConfig.PREF_ROUTING_RULESET))
+                .thenReturn("""[{"ip":["127.0.0.0/8"],"outboundTag":"direct","enabled":true}]""")
         }
 
         fun readVpnMtu(stored: String?): Int {

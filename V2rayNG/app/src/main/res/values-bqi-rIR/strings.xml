@@ -240,7 +240,8 @@
     <string name="title_pref_prefer_ipv6">ترجی داڌن IPv6</string>
     <string name="summary_pref_prefer_ipv6">مجال هل وو فسل نوم دامنه، نشۊویا IPv6 ن ترجی بڌین</string>
 
-    <string name="title_pref_remote_dns">DNS ز ره دیر (UDP/TCP/HTTPS/QUIC، اختیاری)</string>
+    <string name="error_dns_server">‏%1$s نشونی DNS نامعتبر داره. ز IP، udp://IP[:پورت]، tcp:// یا https:// کار بگیرین. quic:// فقط سی DNS مستقیمه.</string>
+    <string name="title_pref_remote_dns">DNS ز ره دیر (UDP/TCP/HTTPS، اختیاری)</string>
     <string name="summary_pref_remote_dns" translatable="false">DNS</string>
 
     <string name="title_pref_vpn_dns">VPN DNS (تینا IPv4/IPv6)</string>

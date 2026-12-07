@@ -270,7 +270,7 @@ class ReleaseDeviceAuditTest {
         MmkvManager.encodeSettings(AppConfig.PREF_REMOTE_DNS, resolver)
         MmkvManager.encodeSettings(AppConfig.PREF_DOMESTIC_DNS, resolver)
         assertEquals("controlled resolver preference must not silently fall back",
-            listOf(resolver), SettingsManager.getRemoteDnsServers())
+            listOf(resolver), SettingsManager.getRemoteDnsServers().map { it.address })
     }
 
     private fun dnsProbe(mode: String) = probeProcess(TunProbe::class.java.name, mode).trim()

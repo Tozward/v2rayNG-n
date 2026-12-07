@@ -240,7 +240,8 @@
     <string name="title_pref_prefer_ipv6">IPv6 偏好</string>
     <string name="summary_pref_prefer_ipv6">解析網域名稱時優先使用 IPv6 位址</string>
 
-    <string name="title_pref_remote_dns">遠端 DNS（UDP/TCP/HTTPS/QUIC，可選）</string>
+    <string name="error_dns_server">%1$s含有無效的 DNS 位址。請使用純 IP、udp://IP[:連接埠]、tcp:// 或 https://。quic:// 僅用於直連 DNS。</string>
+    <string name="title_pref_remote_dns">遠端 DNS（UDP/TCP/HTTPS，可選）</string>
     <string name="summary_pref_remote_dns" translatable="false">DNS</string>
 
     <string name="title_pref_vpn_dns">VPN DNS（僅支援 IPv4/IPv6）</string>

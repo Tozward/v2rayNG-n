@@ -238,7 +238,8 @@
     <string name="title_pref_prefer_ipv6">IPv6-ya üstünlük ver</string>
     <string name="summary_pref_prefer_ipv6">Domen adlarını həll edərkən IPv6 ünvanlarına üstünlük verin</string>
 
-    <string name="title_pref_remote_dns">Uzaq DNS (UDP/TCP/HTTPS/QUIC, istəyə bağlı)</string>
+    <string name="error_dns_server">%1$s etibarsız DNS ünvanı ehtiva edir. IP ünvanı, udp://IP[:port], tcp:// və ya https:// istifadə edin. quic:// yalnız birbaşa DNS üçündür.</string>
+    <string name="title_pref_remote_dns">Uzaq DNS (UDP/TCP/HTTPS, istəyə bağlı)</string>
     <string name="summary_pref_remote_dns" translatable="false">DNS</string>
 
     <string name="title_pref_vpn_dns">VPN DNS (yalnız IPv4/IPv6)</string>
