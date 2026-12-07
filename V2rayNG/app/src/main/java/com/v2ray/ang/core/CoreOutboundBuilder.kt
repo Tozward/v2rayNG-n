@@ -280,7 +280,7 @@ object CoreOutboundBuilder {
         } else {
             rawDNS.filter { !it.contains(":") }
                 // falling back to the IPv4 entries of the default list
-                .ifEmpty { defaultDns.filter { !it.contains(":")} }
+                .ifEmpty { defaultDns.filter { !it.contains(":") } }
         }
 
         outboundBean?.settings?.let { wireguard ->

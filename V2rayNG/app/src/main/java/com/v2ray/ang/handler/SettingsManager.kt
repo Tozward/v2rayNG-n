@@ -406,10 +406,12 @@ object SettingsManager {
 
     // Root-mode DNAT needs a plain routable host address on port 53. DNS URI endpoints
     // and loopback addresses belong to the core configuration, not the kernel DNAT target.
-    internal fun getRemoteDnsDnatAddress(ipv6: Boolean): String? =
-        parseDnsServers(MmkvManager.decodeSettingsString(AppConfig.PREF_REMOTE_DNS).orEmpty()) {
-            isDnsIp(it) && it.contains(':') == ipv6 && !isLoopbackIp(it)
-        }.firstOrNull()
+    internal fun getRemoteDnsDnatAddress(ipv6: Boolean, configured: List<String>? = null): String? {
+        val addresses = configured ?: parseDnsServers(
+            MmkvManager.decodeSettingsString(AppConfig.PREF_REMOTE_DNS).orEmpty()
+        ) { true }
+        return addresses.firstOrNull { isDnsIp(it) && it.contains(':') == ipv6 && !isLoopbackIp(it) }
+    }
 
     /**
      * Get VPN DNS servers from preference.

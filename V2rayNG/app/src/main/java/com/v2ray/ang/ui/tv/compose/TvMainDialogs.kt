@@ -68,16 +68,18 @@ internal fun TvDeleteConfirmDialog(
 }
 
 @Composable
-private fun TvDialogButton(
+internal fun TvDialogButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: @Composable (() -> Unit)? = null,
-    focusRequester: FocusRequester? = null
+    focusRequester: FocusRequester? = null,
+    enabled: Boolean = true
 ) {
     val shape = RoundedCornerShape(24.dp)
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier
             .height(48.dp)
             .widthIn(min = 96.dp)
@@ -85,7 +87,8 @@ private fun TvDialogButton(
         shape = shape,
         colors = ButtonDefaults.buttonColors(
             containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onSurface
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            disabledContainerColor = Color.Transparent
         ),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp)
     ) {
